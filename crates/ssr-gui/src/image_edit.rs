@@ -278,7 +278,7 @@ pub fn show(app: &mut App, ui: &mut Ui, dir: &std::path::Path) {
 /// gestures on `resp` into a new crop rectangle, annotation or text label.
 fn canvas(state: &mut ImageEditState, ui: &Ui, rect: Rect, resp: &Response, tex: &egui::TextureHandle) {
     let p = pal(ui.ctx());
-    let img = tex.size_vec2();
+    let img = tex.resolution_vec2();
     let fit = fit_scale(img, rect.size());
     let shown = img * fit;
     let image_rect = Rect::from_center_size(rect.center(), shown);

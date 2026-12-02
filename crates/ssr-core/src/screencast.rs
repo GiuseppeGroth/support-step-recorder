@@ -429,8 +429,8 @@ async fn negotiate() -> ashpd::Result<Portal> {
                 // compris quand la source partagée est tout l'espace de travail
                 // (plusieurs écrans), où le curseur système seul ne suffirait
                 // pas à repérer l'endroit visé.
-                .set_cursor_mode(CursorMode::Metadata)
-                .set_sources(SourceType::Monitor | SourceType::Window)
+                .set_cursor_mode(CursorMode::METADATA)
+                .set_sources(SourceType::MONITOR | SourceType::WINDOW)
                 .set_multiple(false)
                 .set_persist_mode(PersistMode::Application)
                 .set_restore_token(token.as_deref()),
