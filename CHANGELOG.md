@@ -39,10 +39,21 @@ Für die Historie des Originalprojekts siehe dessen eigenes Repository.
   bei Electron-/Web-Oberflächen (besonders unter Wayland) ist die
   Bildschirmposition über diesen Bus nicht immer korrekt, sodass ein Feld dort
   im Zweifel unverpixelt bleiben kann.
-- **Zweiter Screenshot „danach“** pro Klick-Schritt: zusätzlich zum Bild im
+- **Zweiter Screenshot „danach”** pro Klick-Schritt: zusätzlich zum Bild im
   Moment des Klicks wird mit einer kurzen Verzögerung ein zweites Bild
   aufgenommen, das den resultierenden Zustand zeigt (z. B. das ausgefüllte
   Formular nach der Eingabe). Beide Bilder bleiben erhalten und lassen sich
-  im Editor per Umschalter „Vorher“/„Nachher“ einzeln ansehen, einzeln aus
+  im Editor per Umschalter „Vorher”/„Nachher” einzeln ansehen, einzeln aus
   der Anleitung entfernen und werden beide in den HTML-Bericht und das
   Projekt/die ZIP-Anleitung übernommen.
+- **Abhängigkeitsprüfung beim Installieren**: `install-linux.sh` prüft jetzt
+  vor der Installation, ob die zur Laufzeit benötigten Bibliotheken (X11,
+  PipeWire) und Dienste (XDG-Portal für Wayland-Aufnahmen, AT-SPI für die
+  Passwortfeld-Erkennung) vorhanden sind, und installiert fehlende Pakete
+  automatisch nach (apt getestet; dnf/pacman/zypper als Best-Effort-Fallback).
+- **Absturzsicherung mit 7-Tage-Aufbewahrung**: nicht gespeicherte
+  Änderungen wurden schon bisher automatisch zwischengespeichert und nach
+  einem Absturz zum Wiederherstellen angeboten; neu ist, dass ein
+  Wiederherstellungs-Angebot, das 7 Tage lang nicht abgeholt wird,
+  automatisch gelöscht wird, statt unbegrenzt liegen zu bleiben. Ein
+  entsprechender Hinweis erscheint direkt im Wiederherstellungs-Dialog.

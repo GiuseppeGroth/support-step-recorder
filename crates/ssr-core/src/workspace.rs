@@ -154,9 +154,28 @@ pub struct Recoverable {
     pub written_at: String,
 }
 
-/// Look for abandoned workspaces under `base`. Those with unsaved changes are
-/// returned for the user to recover or discard; the others (nothing to lose:
-/// a clean guide, an interrupted recording without steps on disk) are deleted.
+/// How long an abandoned recording with unsaved changes is kept for the user
+/// to recover, before being deleted on the next scan.
+pub const RECOVERY_RETENTION_DAYS: i64 = 7;
+
+/// Whether `written_at` (RFC 3339) is older than [`RECOVERY_RETENTION_DAYS`].
+/// Unparsable (corrupt) is treated as *not* expired — never delete recoverable
+/// work over a parsing hiccup.
+fn is_expired(written_at: &str) -> bool {
+    match chrono::DateTime::parse_from_rfc3339(written_at) {
+        Ok(at) => {
+            chrono::Local::now().signed_duration_since(at)
+                > chrono::Duration::days(RECOVERY_RETENTION_DAYS)
+        }
+        Err(_) => false,
+    }
+}
+
+/// Look for abandoned workspaces under `base`. Those with unsaved changes,
+/// written less than [`RECOVERY_RETENTION_DAYS`] days ago, are returned for
+/// the user to recover or discard; the others (nothing to lose: a clean
+/// guide, an interrupted recording without steps on disk, or one nobody came
+/// back for within the retention window) are deleted.
 pub fn scan_abandoned(base: &Path) -> Vec<Recoverable> {
     let Ok(entries) = fs::read_dir(base) else {
         return Vec::new();
@@ -175,7 +194,7 @@ pub fn scan_abandoned(base: &Path) -> Vec<Recoverable> {
             .ok()
             .and_then(|b| serde_json::from_slice::<RecoveryData>(&b).ok());
         match data {
-            Some(d) if d.dirty => {
+            Some(d) if d.dirty && !is_expired(&d.written_at) => {
                 found.push(Recoverable {
                     dir: dir.clone(),
                     title: d.metadata.title.clone(),
@@ -212,6 +231,53 @@ mod tests {
             assert_eq!(mode & 0o777, 0o700);
         }
         live.discard();
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    fn write_dirty_recovery(ws: &Workspace, written_at: &str) {
+        let data = RecoveryData {
+            metadata: crate::project::ProjectMetadata::new("t", crate::i18n::Lang::En),
+            steps: Vec::new(),
+            project_path: None,
+            dirty: true,
+            written_at: written_at.to_string(),
+        };
+        fs::write(
+            ws.dir().join(RECOVERY_FILE),
+            serde_json::to_vec(&data).unwrap(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn a_recent_dirty_recovery_is_kept() {
+        let base = std::env::temp_dir().join(format!("ssr-ws-recent-{}", uuid::Uuid::new_v4()));
+        let ws = Workspace::create_in(&base).unwrap();
+        let dir = ws.dir().to_path_buf();
+        write_dirty_recovery(&ws, &chrono::Local::now().to_rfc3339());
+        drop(ws); // release the lock so the scan can adopt it
+
+        let found = scan_abandoned(&base);
+        assert_eq!(found.len(), 1);
+        assert!(dir.exists(), "still there to recover");
+
+        Workspace::adopt(&dir).unwrap().discard();
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_dirty_recovery_older_than_the_retention_window_is_deleted() {
+        let base = std::env::temp_dir().join(format!("ssr-ws-stale-{}", uuid::Uuid::new_v4()));
+        let ws = Workspace::create_in(&base).unwrap();
+        let dir = ws.dir().to_path_buf();
+        let old = chrono::Local::now() - chrono::Duration::days(RECOVERY_RETENTION_DAYS + 1);
+        write_dirty_recovery(&ws, &old.to_rfc3339());
+        drop(ws);
+
+        let found = scan_abandoned(&base);
+        assert!(found.is_empty(), "past the retention window: not offered");
+        assert!(!dir.exists(), "deleted, nobody came back for it in time");
+
         let _ = fs::remove_dir_all(&base);
     }
 }

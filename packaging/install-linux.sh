@@ -20,6 +20,127 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
+# ── Dépendances d'exécution ─────────────────────────────────────────
+# Deux catégories, vérifiées différemment car les noms de paquets des
+# bibliothèques varient trop (ex. la transition time64 de Debian/Ubuntu
+# renomme libpipewire-0.3-0 en libpipewire-0.3-0t64) pour être fiables :
+#
+# 1. Bibliothèques liées par le binaire (X11, pipewire) : on demande
+#    directement à `ldd` lesquelles manquent réellement, peu importe leur
+#    nom de paquet, puis on essaie quelques noms candidats connus.
+# 2. Services dont ssr dépend sans y être lié (portail XDG pour les
+#    captures Wayland, bus AT-SPI pour la détection des champs de mot de
+#    passe) : leur nom de paquet est stable, on le vérifie directement.
+#
+# Testé sur apt (Debian/Ubuntu) ; dnf/pacman/zypper sont une meilleure
+# estimation, moins éprouvée.
+detect_pm() {
+    if command -v apt-get >/dev/null 2>&1; then
+        echo apt
+    elif command -v dnf >/dev/null 2>&1; then
+        echo dnf
+    elif command -v pacman >/dev/null 2>&1; then
+        echo pacman
+    elif command -v zypper >/dev/null 2>&1; then
+        echo zypper
+    fi
+}
+
+pm_install() {
+    local pm="$1"
+    shift
+    case "$pm" in
+        apt) apt-get update -qq && apt-get install -y "$@" ;;
+        dnf) dnf install -y "$@" ;;
+        pacman) pacman -Sy --noconfirm "$@" ;;
+        zypper) zypper --non-interactive install "$@" ;;
+    esac
+}
+
+# Un nom de paquet fournissant chaque bibliothèque manquante, essayés dans
+# l'ordre jusqu'au premier qui s'installe (couvre la variante `t64`).
+candidates_for_soname() {
+    case "$1" in
+        libX11.so.6) echo "libx11-6 libX11" ;;
+        libxcb.so.1) echo "libxcb1 libxcb" ;;
+        libXau.so.6) echo "libxau6 libXau" ;;
+        libXdmcp.so.6) echo "libxdmcp6 libXdmcp" ;;
+        libpipewire-0.3.so.0) echo "libpipewire-0.3-0t64 libpipewire-0.3-0 pipewire-libs" ;;
+        *) echo "" ;;
+    esac
+}
+
+check_libraries() {
+    local pm="$1" bin="$2"
+    local missing_sonames
+    missing_sonames=$(ldd "$bin" 2>/dev/null | awk '/=> not found/ {print $1}')
+    if [ -z "$missing_sonames" ]; then
+        return
+    fi
+    echo "Bibliothèques manquantes / missing libraries: $missing_sonames"
+    if [ -z "$pm" ]; then
+        echo "⚠ Gestionnaire de paquets non reconnu : installez vous-même les bibliothèques ci-dessus."
+        echo "⚠ Unrecognized package manager: please install the libraries above yourself."
+        return
+    fi
+    local soname
+    for soname in $missing_sonames; do
+        local tried=0
+        for candidate in $(candidates_for_soname "$soname"); do
+            tried=1
+            if pm_install "$pm" "$candidate"; then
+                break
+            fi
+        done
+        if [ "$tried" -eq 0 ]; then
+            echo "⚠ Paquet inconnu pour $soname : installez-le vous-même / unknown package for $soname: please install it yourself."
+        fi
+    done
+}
+
+check_services() {
+    local pm="$1"
+    local missing=()
+    # Présent sous quasiment tous les environnements de bureau modernes ;
+    # ce test est un filet de sécurité pour les installations minimales.
+    if ! command -v xdg-desktop-portal >/dev/null 2>&1 \
+        && [ ! -x /usr/libexec/xdg-desktop-portal ]; then
+        missing+=(xdg-desktop-portal)
+    fi
+    if ! command -v at-spi-bus-launcher >/dev/null 2>&1 \
+        && [ ! -x /usr/libexec/at-spi-bus-launcher ]; then
+        missing+=(at-spi2-core)
+    fi
+    if [ ${#missing[@]} -eq 0 ]; then
+        return
+    fi
+    echo "Services manquants / missing services: ${missing[*]}"
+    if [ -z "$pm" ]; then
+        echo "⚠ Gestionnaire de paquets non reconnu : installez vous-même ${missing[*]}."
+        echo "⚠ Unrecognized package manager: please install ${missing[*]} yourself."
+        return
+    fi
+    pm_install "$pm" "${missing[@]}" \
+        || echo "⚠ Installation automatique incomplète : installez vous-même ${missing[*]} / automatic install incomplete: please install ${missing[*]} yourself."
+}
+
+check_and_install_deps() {
+    echo "Vérification des dépendances / checking dependencies…"
+    local pm
+    pm=$(detect_pm)
+    # Vérifie le binaire de l'archive de release qui va être installé, sinon
+    # celui déjà en place (script relancé pour la seule règle udev).
+    local bin="$BIN_SRC"
+    [ -x "$bin" ] || bin="$BIN_DST"
+    if [ -x "$bin" ]; then
+        check_libraries "$pm" "$bin"
+    fi
+    check_services "$pm"
+    echo "✓ Dépendances vérifiées / dependencies checked."
+}
+
+check_and_install_deps
+
 # ── L'application (archive de release seulement) ────────────────────
 if [ -f "$BIN_SRC" ]; then
     install -D -m 0755 "$BIN_SRC" "$BIN_DST"

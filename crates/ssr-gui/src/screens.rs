@@ -166,6 +166,20 @@ fn recovery(app: &mut App, ui: &mut egui::Ui) {
                     .color(p.text),
                 );
             });
+            {
+                let days = ssr_core::workspace::RECOVERY_RETENTION_DAYS;
+                let template = lang.pick(
+                    "Sera supprimé automatiquement après {days} jours sans récupération.",
+                    "Deleted automatically after {days} days without being recovered.",
+                    "Se eliminará automáticamente después de {days} días sin recuperarlo.",
+                    "Wird automatisch nach {days} Tagen ohne Wiederherstellung gelöscht.",
+                );
+                ui.label(
+                    RichText::new(template.replace("{days}", &days.to_string()))
+                        .size(theme::SIZE_SMALL)
+                        .color(p.text_muted),
+                );
+            }
             for r in &app.recoverable {
                 ui.horizontal_wrapped(|ui| {
                     let when = chrono::DateTime::parse_from_rfc3339(&r.written_at)
