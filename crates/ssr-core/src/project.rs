@@ -149,7 +149,13 @@ pub(crate) fn referenced_assets(
     steps: &[Step],
     store: &AssetStore,
 ) -> Result<Vec<String>, SaveError> {
-    collect_assets(steps.iter().filter_map(|s| s.screenshot.clone()), store)
+    let iter = steps.iter().flat_map(|s| {
+        s.screenshot
+            .clone()
+            .into_iter()
+            .chain(s.after_screenshot.clone())
+    });
+    collect_assets(iter, store)
 }
 
 /// Like [`referenced_assets`], but also keeps each edited step's original
@@ -164,6 +170,7 @@ pub(crate) fn referenced_assets_with_edit_sources(
         s.screenshot
             .clone()
             .into_iter()
+            .chain(s.after_screenshot.clone())
             .chain(s.edit.as_ref().map(|e| e.source.clone()))
     });
     collect_assets(iter, store)
@@ -321,12 +328,17 @@ pub fn open_project(
                 }
             }
         }
-        let Some(name) = step.screenshot.take() else {
-            continue;
-        };
-        match restore_asset(&mut archive, store, limits, &name) {
-            Ok(r) => step.screenshot = Some(r),
-            Err(w) => warnings.push(w),
+        if let Some(name) = step.screenshot.take() {
+            match restore_asset(&mut archive, store, limits, &name) {
+                Ok(r) => step.screenshot = Some(r),
+                Err(w) => warnings.push(w),
+            }
+        }
+        if let Some(name) = step.after_screenshot.take() {
+            match restore_asset(&mut archive, store, limits, &name) {
+                Ok(r) => step.after_screenshot = Some(r),
+                Err(w) => warnings.push(w),
+            }
         }
     }
     let steps = numbered(&steps);

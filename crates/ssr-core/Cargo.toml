@@ -40,6 +40,12 @@ evdev = "0.13"
 ashpd = { version = "0.14", default-features = false, features = ["async-io", "screencast"] }
 pipewire = "0.10"
 pollster = "1"
+# Détection best-effort des champs de mot de passe via le bus d'accessibilité
+# (AT-SPI, Linux uniquement) — cf. `sensitive.rs`. Même traitement async-io
+# que le portail ScreenCast ci-dessus : pollster bloque depuis un thread dédié.
+atspi = { version = "0.29", features = ["wrappers"] }
+futures-lite = "2.6.1"
+async-channel = "2.5.0"
 
 # Capture par-fenêtre native Windows via Windows.Graphics.Capture (WGC).
 [target.'cfg(target_os = "windows")'.dependencies]

@@ -309,6 +309,9 @@ pub struct App {
     pub enlarged: Option<Viewer>,
     /// Step count seen last frame, to follow new steps while recording.
     pub seen_rows: usize,
+    /// When this matches the selected step's id, its `after_screenshot` is
+    /// shown instead of `screenshot` — resets to "before" on any other step.
+    pub showing_after: Option<Uuid>,
     limits: ImportLimits,
 }
 
@@ -348,6 +351,7 @@ impl App {
             viewer: Viewer::default(),
             enlarged: None,
             seen_rows: 0,
+            showing_after: None,
             limits: ImportLimits::default(),
         };
         if let Some(path) = open {
@@ -1340,7 +1344,7 @@ impl App {
             let used: std::collections::HashSet<&str> = doc
                 .steps()
                 .iter()
-                .filter_map(|s| s.screenshot.as_deref())
+                .flat_map(|s| s.screenshot.as_deref().into_iter().chain(s.after_screenshot.as_deref()))
                 .collect();
             for r in &dialog.recordings {
                 for a in &r.created_assets {

@@ -258,13 +258,34 @@ pub fn import_recording(
                 return Err(fatal);
             }
         };
+        let (after_screenshot, after_warning) = match stage_image(
+            &mut archive,
+            store,
+            limits,
+            original.after_screenshot.as_deref(),
+            &mut created,
+        ) {
+            Ok(v) => v,
+            Err(fatal) => {
+                for a in &created {
+                    store.remove(a);
+                }
+                return Err(fatal);
+            }
+        };
         step.screenshot = screenshot;
+        step.after_screenshot = after_screenshot;
         // `edit.source` points at an asset of the ORIGINAL guide's store; it
         // is never staged here (only the already-baked `screenshot` is), so
         // it would dangle in the destination guide. The step keeps its
         // baked screenshot; only "redo the crop/arrows from scratch" is
         // lost on import.
         step.edit = None;
+        let warning = match (warning, after_warning) {
+            (Some(a), Some(b)) => Some(format!("{a}; {b}")),
+            (Some(w), None) | (None, Some(w)) => Some(w),
+            (None, None) => None,
+        };
         out.push(ImportedStep {
             step,
             image_warning: warning,
@@ -346,7 +367,7 @@ pub(crate) fn read_steps(
         .collect::<Result<_, _>>()
         .map_err(|e| ImportError::BadManifest(e.to_string()))?;
     for s in &steps {
-        if let Some(name) = &s.screenshot {
+        for name in s.screenshot.iter().chain(s.after_screenshot.iter()) {
             if !safe_member_name(name) {
                 return Err(ImportError::UnsafePath(name.clone()));
             }

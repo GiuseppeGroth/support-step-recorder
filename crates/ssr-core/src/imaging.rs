@@ -142,6 +142,16 @@ fn draw_pixelate(img: &mut RgbaImage, from: (f32, f32), to: (f32, f32)) {
     let y0 = (from.1.min(to.1).clamp(0.0, 1.0) * h).round() as u32;
     let x1 = (from.0.max(to.0).clamp(0.0, 1.0) * w).round() as u32;
     let y1 = (from.1.max(to.1).clamp(0.0, 1.0) * h).round() as u32;
+    pixelate_pixels(img, x0, y0, x1, y1);
+}
+
+/// Floute `[x0, x1) x [y0, y1)` (coordonnées pixel, dans `img`) par blocs
+/// moyennés — assez grossier pour qu'un texte dessous ne soit pas lisible.
+/// Partagé par l'annotation « Verpixeln » (coordonnées normalisées, voir
+/// [`draw_pixelate`]) et par le floutage automatique des champs de mot de
+/// passe détectés par accessibilité (coordonnées écran, voir `crate::capture`).
+pub(crate) fn pixelate_pixels(img: &mut RgbaImage, x0: u32, y0: u32, x1: u32, y1: u32) {
+    let (x1, y1) = (x1.min(img.width()), y1.min(img.height()));
     if x1 <= x0 || y1 <= y0 {
         return;
     }

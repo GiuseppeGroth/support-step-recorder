@@ -14,6 +14,37 @@ use crate::session::Session;
 use crate::text;
 use crate::writer::{Job, Writer};
 
+/// Détection best-effort des champs de mot de passe (AT-SPI), Linux
+/// uniquement — `()` ailleurs, pour que `consume`/`on_click` restent
+/// inchangés sur les autres plateformes.
+#[cfg(target_os = "linux")]
+type PasswordWatcher = crate::sensitive::PasswordFieldWatcher;
+#[cfg(not(target_os = "linux"))]
+type PasswordWatcher = ();
+
+#[cfg(target_os = "linux")]
+fn start_password_watcher() -> PasswordWatcher {
+    crate::sensitive::PasswordFieldWatcher::start()
+}
+#[cfg(not(target_os = "linux"))]
+fn start_password_watcher() -> PasswordWatcher {}
+
+/// Rectangle écran du champ de mot de passe actuellement focalisé, s'il y en
+/// a un (toujours `None` hors Linux).
+#[cfg(target_os = "linux")]
+fn password_rect(w: &PasswordWatcher) -> Option<(i32, i32, i32, i32)> {
+    w.current()
+}
+#[cfg(not(target_os = "linux"))]
+fn password_rect(_w: &PasswordWatcher) -> Option<(i32, i32, i32, i32)> {
+    None
+}
+
+/// Délai entre le clic et le second cliché (« après ») : assez pour qu'un
+/// champ rempli, une page qui charge ou un dialogue qui s'ouvre ait fini son
+/// animation, sans faire traîner la capture suivante.
+const AFTER_CAPTURE_DELAY: std::time::Duration = std::time::Duration::from_millis(600);
+
 /// Poignée d'enregistrement : tant qu'elle vit, les événements sont capturés.
 pub struct Recorder {
     /// Session partagée avec l'IHM (lecture seule côté IHM).
@@ -25,6 +56,10 @@ pub struct Recorder {
     // File d'écriture asynchrone. Détruite APRÈS le consumer (cf. `shutdown`)
     // pour drainer les captures encore en attente d'encodage.
     writer: Option<Writer>,
+    // Threads du second cliché différé (cf. `schedule_after_capture`) : à
+    // joindre AVANT de détruire `writer`, sans quoi le dernier clic de
+    // l'enregistrement pourrait perdre son « après » (canal fermé trop tôt).
+    pending_after: Arc<Mutex<Vec<JoinHandle<()>>>>,
 }
 
 impl Recorder {
@@ -38,22 +73,42 @@ impl Recorder {
         let backend_name = backend.name();
 
         // Source de capture d'écran (sous Wayland : dialogue de consentement du
-        // portail à cet instant).
-        let screen = Screen::new();
+        // portail à cet instant). Dans un `Arc` : le second cliché différé
+        // (cf. `schedule_after_capture`) en a besoin au-delà de la durée d'un
+        // seul `on_click`.
+        let screen = Arc::new(Screen::new());
+
+        // Détection best-effort des champs de mot de passe (AT-SPI, Linux) :
+        // cf. `crate::sensitive`. Même raison de l'`Arc` que `screen`.
+        let password_watcher = Arc::new(start_password_watcher());
 
         // File d'écriture asynchrone : encodage WebP + sauvegarde hors du chemin
         // du clic.
         let writer = Writer::new(progress.clone(), lang);
         let jobs = writer.sender();
 
+        let pending_after = Arc::new(Mutex::new(Vec::new()));
+
         let (tx, rx) = channel::<InputEvent>();
         let input = backend.start(tx)?;
 
         let consumer = {
             let session = session.clone();
+            let pending_after = pending_after.clone();
             std::thread::Builder::new()
                 .name("ssr-consumer".into())
-                .spawn(move || consume(rx, session, progress, screen, jobs, lang))
+                .spawn(move || {
+                    consume(
+                        rx,
+                        session,
+                        progress,
+                        screen,
+                        password_watcher,
+                        jobs,
+                        lang,
+                        pending_after,
+                    )
+                })
                 .map_err(std::io::Error::other)?
         };
 
@@ -63,6 +118,7 @@ impl Recorder {
             input: Some(input),
             consumer: Some(consumer),
             writer: Some(writer),
+            pending_after,
         })
     }
 
@@ -109,8 +165,18 @@ impl Recorder {
         if let Some(c) = self.consumer.take() {
             let _ = c.join();
         }
-        // Le consumer est arrêté : plus aucun job ne sera émis. On détruit le
-        // writer, ce qui draine les captures restantes puis joint son thread.
+        // Le consumer est arrêté, mais ses derniers clics peuvent avoir laissé
+        // un second cliché différé encore en vol (cf. `schedule_after_capture`) :
+        // on attend qu'ils aient déposé leur job avant de fermer le writer.
+        let drained = match self.pending_after.lock() {
+            Ok(mut guard) => std::mem::take(&mut *guard),
+            Err(_) => Vec::new(),
+        };
+        for handle in drained {
+            let _ = handle.join();
+        }
+        // Plus aucun job ne sera émis : on détruit le writer, ce qui draine
+        // les captures restantes puis joint son thread.
         self.writer = None;
     }
 }
@@ -122,19 +188,30 @@ impl Drop for Recorder {
 }
 
 /// Boucle du thread consommateur : applique chaque événement à la session.
+#[allow(clippy::too_many_arguments)]
 fn consume(
     rx: Receiver<InputEvent>,
     session: Arc<Mutex<Session>>,
     progress: Progress,
-    screen: Screen,
+    screen: Arc<Screen>,
+    password_watcher: Arc<PasswordWatcher>,
     jobs: Sender<Job>,
     lang: Lang,
+    pending_after: Arc<Mutex<Vec<JoinHandle<()>>>>,
 ) {
     while let Ok(event) = rx.recv() {
         match event {
-            InputEvent::MouseUp { button, pos } => {
-                on_click(&session, button, pos, &progress, &screen, &jobs, lang)
-            }
+            InputEvent::MouseUp { button, pos } => on_click(
+                &session,
+                button,
+                pos,
+                &progress,
+                &screen,
+                &password_watcher,
+                &jobs,
+                lang,
+                &pending_after,
+            ),
             InputEvent::KeyDown(key) => on_key_down(&session, key),
             InputEvent::KeyUp(key) => on_key_up(&session, key),
         }
@@ -147,9 +224,11 @@ fn on_click(
     button: Button,
     pos: Option<(i32, i32)>,
     progress: &Progress,
-    screen: &Screen,
+    screen: &Arc<Screen>,
+    password_watcher: &Arc<PasswordWatcher>,
     jobs: &Sender<Job>,
     lang: Lang,
+    pending_after: &Arc<Mutex<Vec<JoinHandle<()>>>>,
 ) {
     // Court-circuit si l'enregistrement est déjà terminé ou en pause : évite
     // une capture inutile (notamment le clic sur « Arrêter »).
@@ -169,7 +248,8 @@ fn on_click(
     // dernière frame du portail). On capture l'état au moment du clic (avant que
     // l'action ne prenne effet), comme un PSR. L'encodage est délégué au writer.
     progress.set(lang.msg_capturing());
-    let capture = screen.capture_for_click(pos);
+    let redact = password_rect(password_watcher);
+    let capture = screen.capture_for_click(pos, redact);
     progress.clear();
 
     let Some((pixels, info)) = capture else {
@@ -188,14 +268,66 @@ fn on_click(
     }
     let name = s.next_screenshot_name();
     let path = s.dir.join(&name);
-    s.record_click(button, pos, info, Some(name));
+    // Réserve aussi le nom du second cliché (« après »), de façon optimiste
+    // comme pour `name` : le fichier n'existe pas encore, mais l'étape le
+    // référence déjà, avant même que `schedule_after_capture` ne l'écrive.
+    let after_name = s.next_screenshot_name();
+    let after_path = s.dir.join(&after_name);
+    s.record_click(button, pos, info, Some(name), Some(after_name));
     drop(s);
 
     let _ = jobs.send(Job {
         pixels,
         path,
         quality: 55.0,
+        redact,
     });
+
+    schedule_after_capture(
+        pos,
+        screen.clone(),
+        password_watcher.clone(),
+        jobs.clone(),
+        after_path,
+        pending_after,
+    );
+}
+
+/// Programme, dans un thread à part, le second cliché pris `AFTER_CAPTURE_DELAY`
+/// après le clic — pour montrer l'état résultant de l'action (ex. formulaire
+/// rempli). Le rectangle à flouter (champ de mot de passe) est ré-échantillonné
+/// au moment du déclenchement, pas celui du clic : le focus a pu changer
+/// pendant le délai.
+#[allow(clippy::too_many_arguments)]
+fn schedule_after_capture(
+    pos: Option<(i32, i32)>,
+    screen: Arc<Screen>,
+    password_watcher: Arc<PasswordWatcher>,
+    jobs: Sender<Job>,
+    path: PathBuf,
+    pending_after: &Arc<Mutex<Vec<JoinHandle<()>>>>,
+) {
+    let handle = std::thread::Builder::new()
+        .name("ssr-after".into())
+        .spawn(move || {
+            std::thread::sleep(AFTER_CAPTURE_DELAY);
+            let redact = password_rect(&password_watcher);
+            if let Some((pixels, _info)) = screen.capture_for_click(pos, redact) {
+                let _ = jobs.send(Job {
+                    pixels,
+                    path,
+                    quality: 55.0,
+                    redact,
+                });
+            }
+        });
+    let Ok(handle) = handle else { return };
+    if let Ok(mut guard) = pending_after.lock() {
+        // Purge les threads déjà finis pour ne pas laisser grossir la liste
+        // sans borne pendant un long enregistrement.
+        guard.retain(|h| !h.is_finished());
+        guard.push(handle);
+    }
 }
 
 fn on_key_down(session: &Arc<Mutex<Session>>, key: Keycode) {

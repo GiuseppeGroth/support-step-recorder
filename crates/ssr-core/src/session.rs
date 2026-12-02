@@ -69,16 +69,22 @@ impl Session {
             return;
         }
         let action = Action::Text { content };
-        self.push_step(action, window, None);
+        self.push_step(action, window, None, None);
     }
 
     /// Enregistre un clic (le texte en attente est d'abord vidé).
+    ///
+    /// `after_screenshot` réserve (déjà, de façon optimiste — comme
+    /// `screenshot` lui-même) le nom du second cliché pris avec un court
+    /// délai après le clic, pour montrer l'état résultant de l'action.
+    #[allow(clippy::too_many_arguments)]
     pub fn record_click(
         &mut self,
         button: crate::input::Button,
         global: Option<(i32, i32)>,
         window: Option<WindowInfo>,
         screenshot: Option<String>,
+        after_screenshot: Option<String>,
     ) {
         // Le texte tapé avant ce clic constitue une étape distincte qui le précède.
         self.flush_text(window.clone());
@@ -107,7 +113,7 @@ impl Session {
                 rel_y: None,
             },
         };
-        self.push_step(action, window, screenshot);
+        self.push_step(action, window, screenshot, after_screenshot);
     }
 
     /// Réserve le prochain nom de fichier de capture.
@@ -142,6 +148,7 @@ impl Session {
         action: Action,
         window: Option<WindowInfo>,
         screenshot: Option<String>,
+        after_screenshot: Option<String>,
     ) {
         let now = now_ms();
         let description = Step::build_description(&action, window.as_ref(), self.lang);
@@ -153,6 +160,7 @@ impl Session {
             action,
             window,
             screenshot,
+            after_screenshot,
             description,
             title_override: None,
             notes: String::new(),

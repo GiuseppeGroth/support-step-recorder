@@ -74,6 +74,8 @@ pub enum EditKind {
     AddStep,
     AttachImage,
     DetachImage,
+    /// Removing a step's "after" screenshot (the delayed second capture).
+    DetachAfterImage,
     Delete,
     Move,
     Import,
@@ -104,6 +106,11 @@ impl EditKind {
                 "retirer la capture",
                 "remove screenshot",
                 "quitar la captura", "Screenshot entfernen",
+            ),
+            EditKind::DetachAfterImage => lang.pick(
+                "retirer la capture « après »",
+                "remove \"after\" screenshot",
+                "quitar la captura «después»", "„Nachher“-Screenshot entfernen",
             ),
             EditKind::Delete => lang.pick("supprimer l'étape", "delete step", "eliminar el paso", "Schritt löschen"),
             EditKind::Move => lang.pick("déplacer l'étape", "move step", "mover el paso", "Schritt verschieben"),
@@ -222,15 +229,18 @@ impl EditorDocument {
             if step.id.is_none() {
                 step.id = Some(Uuid::new_v4());
             }
-            let Some(name) = step.screenshot.take() else {
-                continue;
+            let stage = |doc: &mut Self, name: String| {
+                let file = session.dir.join(&name);
+                fs::read(&file).ok().and_then(|bytes| {
+                    let kind = assets::ImageKind::sniff(&bytes)?;
+                    doc.assets.put(&bytes, kind).ok().map(|(r, _)| r)
+                })
             };
-            let file = session.dir.join(&name);
-            let stored = fs::read(&file).ok().and_then(|bytes| {
-                let kind = assets::ImageKind::sniff(&bytes)?;
-                doc.assets.put(&bytes, kind).ok().map(|(r, _)| r)
-            });
-            step.screenshot = stored;
+            step.screenshot = step.screenshot.take().and_then(|name| stage(&mut doc, name));
+            step.after_screenshot = step
+                .after_screenshot
+                .take()
+                .and_then(|name| stage(&mut doc, name));
         }
         doc.steps = project::numbered(&steps);
         if session.dir.starts_with(doc.workspace.dir()) {
@@ -285,6 +295,12 @@ impl EditorDocument {
                 .is_some_and(|r| !doc.assets.contains(r))
             {
                 s.screenshot = None;
+            }
+            if s.after_screenshot
+                .as_deref()
+                .is_some_and(|r| !doc.assets.contains(r))
+            {
+                s.after_screenshot = None;
             }
             if s.edit.as_ref().is_some_and(|e| !doc.assets.contains(&e.source)) {
                 s.edit = None;
@@ -457,6 +473,19 @@ impl EditorDocument {
         }
         self.edit(EditKind::DetachImage, |_, steps| {
             steps[i].screenshot = None;
+            Ok(())
+        })
+    }
+
+    /// Unlink a step's "after" screenshot (the delayed second capture); the
+    /// step and its main screenshot stay.
+    pub fn detach_after_screenshot(&mut self, id: Uuid) -> Result<(), EditError> {
+        let i = self.index_of(id)?;
+        if self.steps[i].after_screenshot.is_none() {
+            return Err(EditError::NoChange);
+        }
+        self.edit(EditKind::DetachAfterImage, |_, steps| {
+            steps[i].after_screenshot = None;
             Ok(())
         })
     }
@@ -676,7 +705,7 @@ impl EditorDocument {
             return Err(EditError::NoChange);
         }
         for s in &new_steps {
-            if let Some(r) = &s.screenshot {
+            for r in s.screenshot.iter().chain(s.after_screenshot.iter()) {
                 if !self.assets.contains(r) {
                     return Err(EditError::InvalidAsset(r.clone()));
                 }
@@ -790,15 +819,18 @@ impl EditorDocument {
     pub fn append_session(&mut self, session: &Session) -> Result<Vec<Uuid>, EditError> {
         let mut steps = session.steps.clone();
         for step in &mut steps {
-            let Some(name) = step.screenshot.take() else {
-                continue;
+            let stage = |assets: &AssetStore, name: String| {
+                let file = session.dir.join(&name);
+                fs::read(&file).ok().and_then(|bytes| {
+                    let kind = assets::ImageKind::sniff(&bytes)?;
+                    assets.put(&bytes, kind).ok().map(|(r, _)| r)
+                })
             };
-            let file = session.dir.join(&name);
-            let stored = fs::read(&file).ok().and_then(|bytes| {
-                let kind = assets::ImageKind::sniff(&bytes)?;
-                self.assets.put(&bytes, kind).ok().map(|(r, _)| r)
-            });
-            step.screenshot = stored;
+            step.screenshot = step.screenshot.take().and_then(|name| stage(&self.assets, name));
+            step.after_screenshot = step
+                .after_screenshot
+                .take()
+                .and_then(|name| stage(&self.assets, name));
         }
         let position = self.steps.len();
         self.insert_batch(EditKind::AppendRecording, position, steps, Vec::new())

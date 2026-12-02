@@ -28,6 +28,12 @@ pub struct Job {
     pub pixels: Pixels,
     pub path: PathBuf,
     pub quality: f32,
+    /// Rectangle écran (x, y, largeur, hauteur) d'un champ de mot de passe
+    /// détecté par accessibilité (AT-SPI, Linux) au moment du clic, à flouter
+    /// dans l'image — `None` si aucun n'est connu. Pour `Pixels::Rgba`, déjà
+    /// appliqué en amont (cf. `crate::capture`) ; ce champ n'est alors utilisé
+    /// que pour `Pixels::Portal`, dont le recadrage n'a lieu qu'ici.
+    pub redact: Option<(i32, i32, i32, i32)>,
 }
 
 /// File d'écriture asynchrone. Tant qu'elle vit, un thread consomme les travaux ;
@@ -106,6 +112,16 @@ fn write_job(job: Job) -> std::io::Result<()> {
             // retrouver où l'action a eu lieu pour la recadrer ensuite.
             if let Some((cx, cy)) = cursor {
                 crate::capture::draw_click_marker(&mut image, cx - x0, cy - y0);
+            }
+            // Floute le champ de mot de passe détecté (AT-SPI), s'il y en a
+            // un : même recalage par l'origine du recadrage que le marqueur
+            // de clic ci-dessus.
+            if let Some((rx, ry, rw, rh)) = job.redact {
+                let px0 = (rx - x0).max(0) as u32;
+                let py0 = (ry - y0).max(0) as u32;
+                let px1 = (rx + rw - x0).max(0) as u32;
+                let py1 = (ry + rh - y0).max(0) as u32;
+                crate::imaging::pixelate_pixels(&mut image, px0, py0, px1, py1);
             }
             image
         }

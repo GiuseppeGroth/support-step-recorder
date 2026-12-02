@@ -171,12 +171,19 @@ impl Screen {
     ///
     /// Seule la partie réellement synchrone au clic est faite ici : le grab de
     /// l'écran (xcap) ou le snapshot de la dernière frame (portail).
+    ///
+    /// `redact` : rectangle écran (x, y, largeur, hauteur) d'un champ de mot
+    /// de passe actuellement focalisé (détection AT-SPI, Linux), à flouter
+    /// dans l'image — `None` si aucun n'est connu. Appliqué ici pour `Xcap` ;
+    /// pour `Portal`, l'appelant le reporte sur le [`crate::writer::Job`], où
+    /// il sera appliqué après le recadrage (cf. `crate::writer::write_job`).
     pub fn capture_for_click(
         &self,
         pos: Option<(i32, i32)>,
+        redact: Option<(i32, i32, i32, i32)>,
     ) -> Option<(Pixels, Option<WindowInfo>)> {
         match self {
-            Screen::Xcap => grab_robust(pos),
+            Screen::Xcap => grab_robust(pos, redact),
             #[cfg(target_os = "linux")]
             Screen::Portal(p) => {
                 // Sous Wayland, `pos` est inconnu (evdev) → pas de marqueur ;
@@ -276,8 +283,13 @@ pub(crate) fn guarded<T: Send + 'static>(
 /// Capture pour un clic via la chaîne de repli complète. `None` seulement si le
 /// clic vise notre propre fenêtre ; sinon renvoie toujours quelque chose (au pire
 /// un placeholder), pour ne perdre aucune étape.
-fn grab_robust(pos: Option<(i32, i32)>) -> Option<(Pixels, Option<WindowInfo>)> {
+fn grab_robust(
+    pos: Option<(i32, i32)>,
+    redact: Option<(i32, i32, i32, i32)>,
+) -> Option<(Pixels, Option<WindowInfo>)> {
     // 1) Backend natif (Windows / macOS), isolé : un blocage ne gèle plus le consumer.
+    // La détection de champ de mot de passe (AT-SPI) est spécifique à Linux :
+    // `redact` n'est jamais renseigné ici, donc rien à flouter côté natif.
     #[cfg(any(target_os = "windows", target_os = "macos"))]
     match guarded(&NATIVE_GATE, NATIVE_TIMEOUT, move || {
         capture_for_click_native(pos)
@@ -294,7 +306,7 @@ fn grab_robust(pos: Option<(i32, i32)>) -> Option<(Pixels, Option<WindowInfo>)> 
 
     // 2) xcap : fenêtre active, sinon écran (recadré sur la fenêtre si connue).
     match guarded(&XCAP_GATE, XCAP_TIMEOUT, move || {
-        capture_for_click_xcap(pos)
+        capture_for_click_xcap(pos, redact)
     }) {
         Some(Ok((image, info))) => Some((Pixels::Rgba(image), info)),
         Some(Err(GrabError::OwnWindow)) => None,
@@ -330,8 +342,13 @@ pub fn usable_window(window: &Window) -> bool {
 /// fenêtre échoue (minimisée entre-temps, fermée…) ou qu'il n'y a pas de fenêtre,
 /// on retombe sur l'écran du curseur, recadré sur la fenêtre quand on la connaît.
 ///
-/// Dessine le marqueur de clic si la position du curseur `pos` est connue.
-pub fn capture_for_click_xcap(pos: Option<(i32, i32)>) -> Grab {
+/// Dessine le marqueur de clic si la position du curseur `pos` est connue, et
+/// floute `redact` (rectangle écran, détection AT-SPI d'un champ de mot de
+/// passe) s'il en recoupe l'image.
+pub fn capture_for_click_xcap(
+    pos: Option<(i32, i32)>,
+    redact: Option<(i32, i32, i32, i32)>,
+) -> Grab {
     let window = focused_window().filter(usable_window);
     if let Some(window) = &window {
         // Ne jamais capturer notre propre fenêtre : un clic sur l'IHM du
@@ -347,14 +364,37 @@ pub fn capture_for_click_xcap(pos: Option<(i32, i32)>) -> Grab {
             if let Some((px, py)) = pos {
                 draw_click_marker(&mut image, px - info.x, py - info.y);
             }
+            pixelate_screen_rect(&mut image, redact, (info.x, info.y), 1.0);
             return Ok((image, Some(info.clone())));
         }
     }
-    capture_monitor(pos, info)
+    capture_monitor(pos, info, redact)
+}
+
+/// Floute `redact` (rectangle écran) dans `image`, à l'échelle `scale`
+/// depuis l'origine `origin` — même conversion que pour le marqueur de clic.
+/// Ne fait rien si `redact` est `None`.
+fn pixelate_screen_rect(
+    image: &mut RgbaImage,
+    redact: Option<(i32, i32, i32, i32)>,
+    origin: (i32, i32),
+    scale: f32,
+) {
+    let Some((rx, ry, rw, rh)) = redact else { return };
+    let to_img = |v: i32, o: i32| ((v - o) as f32 * scale).round() as i32;
+    let x0 = to_img(rx, origin.0).max(0) as u32;
+    let y0 = to_img(ry, origin.1).max(0) as u32;
+    let x1 = (to_img(rx + rw, origin.0)).max(0) as u32;
+    let y1 = (to_img(ry + rh, origin.1)).max(0) as u32;
+    crate::imaging::pixelate_pixels(image, x0, y0, x1, y1);
 }
 
 /// Capture l'écran sous le curseur (ou le premier), recadré sur `win` si connue.
-fn capture_monitor(pos: Option<(i32, i32)>, win: Option<WindowInfo>) -> Grab {
+fn capture_monitor(
+    pos: Option<(i32, i32)>,
+    win: Option<WindowInfo>,
+    redact: Option<(i32, i32, i32, i32)>,
+) -> Grab {
     let monitor = match pos {
         Some((x, y)) => Monitor::from_point(x, y).ok().or_else(first_monitor),
         None => first_monitor(),
@@ -370,17 +410,20 @@ fn capture_monitor(pos: Option<(i32, i32)>, win: Option<WindowInfo>) -> Grab {
         Ok(w) if w > 0 => image.width() as f32 / w as f32,
         _ => 1.0,
     };
-    Ok(compose_fallback(image, origin, scale, win, pos))
+    Ok(compose_fallback(image, origin, scale, win, pos, redact))
 }
 
-/// Recadre une capture d'écran sur la fenêtre `win` (si elle y tient) et dessine
-/// le marqueur. `origin` = coin de l'écran, `scale` = pixels image / coordonnées.
+/// Recadre une capture d'écran sur la fenêtre `win` (si elle y tient), dessine
+/// le marqueur, et floute `redact` (rectangle écran, détection AT-SPI d'un
+/// champ de mot de passe) s'il en recoupe l'image. `origin` = coin de l'écran,
+/// `scale` = pixels image / coordonnées.
 pub(crate) fn compose_fallback(
     image: RgbaImage,
     origin: (i32, i32),
     scale: f32,
     win: Option<WindowInfo>,
     pos: Option<(i32, i32)>,
+    redact: Option<(i32, i32, i32, i32)>,
 ) -> (RgbaImage, Option<WindowInfo>) {
     let to_img = |v: i32, o: i32| ((v - o) as f32 * scale).round() as i32;
     let click = pos.map(|(x, y)| (to_img(x, origin.0), to_img(y, origin.1)));
@@ -403,6 +446,13 @@ pub(crate) fn compose_fallback(
             if let Some((cx, cy)) = click {
                 draw_click_marker(&mut cropped, cx - x0, cy - y0);
             }
+            if let Some((rx, ry, rw, rh)) = redact {
+                let px0 = (to_img(rx, origin.0) - x0).max(0) as u32;
+                let py0 = (to_img(ry, origin.1) - y0).max(0) as u32;
+                let px1 = (to_img(rx + rw, origin.0) - x0).max(0) as u32;
+                let py1 = (to_img(ry + rh, origin.1) - y0).max(0) as u32;
+                crate::imaging::pixelate_pixels(&mut cropped, px0, py0, px1, py1);
+            }
             return (cropped, win);
         }
     }
@@ -410,6 +460,7 @@ pub(crate) fn compose_fallback(
     if let Some((cx, cy)) = click {
         draw_click_marker(&mut image, cx, cy);
     }
+    pixelate_screen_rect(&mut image, redact, origin, scale);
     (image, None)
 }
 
@@ -502,9 +553,48 @@ mod tests {
             ..Default::default()
         };
         // Écran HiDPI ×2 : l'image fait 400 px pour 200 unités logiques.
-        let (img, info) = compose_fallback(screen, (0, 0), 2.0, Some(win), Some((60, 30)));
+        let (img, info) = compose_fallback(screen, (0, 0), 2.0, Some(win), Some((60, 30)), None);
         assert_eq!((img.width(), img.height()), (200, 120));
         assert!(info.is_some());
+    }
+
+    #[test]
+    fn fallback_pixelates_the_detected_password_field() {
+        // Écran 1:1 (pas de HiDPI), avec un bloc rouge/bleu à l'endroit du
+        // champ de mot de passe détecté — pour vérifier qu'il est flouté
+        // (moyenné) une fois recadré sur la fenêtre.
+        let mut screen = RgbaImage::from_pixel(200, 100, image::Rgba([255, 255, 255, 255]));
+        for y in 30..50 {
+            for x in 70..80 {
+                screen.put_pixel(x, y, image::Rgba([255, 0, 0, 255]));
+            }
+            for x in 80..90 {
+                screen.put_pixel(x, y, image::Rgba([0, 0, 255, 255]));
+            }
+        }
+        let win = WindowInfo {
+            x: 50,
+            y: 20,
+            width: 100,
+            height: 60,
+            ..Default::default()
+        };
+        let (img, _) = compose_fallback(
+            screen,
+            (0, 0),
+            1.0,
+            Some(win),
+            None,
+            Some((70, 30, 20, 20)),
+        );
+        // Dans l'image recadrée (origine fenêtre (50, 20)), un pixel près de
+        // la frontière rouge/bleue (écran (78, 35) -> local (28, 15)) doit
+        // avoir été moyenné : ni pur rouge, ni pur bleu.
+        let mixed = *img.get_pixel(28, 15);
+        assert_ne!(mixed, image::Rgba([255, 0, 0, 255]));
+        assert_ne!(mixed, image::Rgba([0, 0, 255, 255]));
+        // Un pixel hors du rectangle à flouter reste intact (blanc d'origine).
+        assert_eq!(*img.get_pixel(5, 5), image::Rgba([255, 255, 255, 255]));
     }
 
     #[test]
@@ -517,7 +607,7 @@ mod tests {
             height: 50,
             ..Default::default()
         };
-        let (img, info) = compose_fallback(screen, (0, 0), 1.0, Some(off), None);
+        let (img, info) = compose_fallback(screen, (0, 0), 1.0, Some(off), None, None);
         assert_eq!((img.width(), img.height()), (100, 80));
         assert!(info.is_none());
     }

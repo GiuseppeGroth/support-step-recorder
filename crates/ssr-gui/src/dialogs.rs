@@ -477,7 +477,17 @@ pub fn enlarged(app: &mut App, ctx: &egui::Context) {
         return;
     };
     let row = snap.current(app.selected).map(|i| &snap.rows[i]);
-    let Some(name) = row.and_then(|r| r.screenshot.clone()) else {
+    // Respect the before/after toggle (cf. review::body): enlarging the
+    // "after" screenshot must not jump back to the "before" one.
+    let showing_after = row.is_some_and(|r| app.showing_after == Some(r.id));
+    let name = row.and_then(|r| {
+        if showing_after {
+            r.after_screenshot.clone().or_else(|| r.screenshot.clone())
+        } else {
+            r.screenshot.clone()
+        }
+    });
+    let Some(name) = name else {
         return;
     };
     let Some(tex) = app.textures.full(ctx, &snap.dir, &name) else {

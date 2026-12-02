@@ -501,6 +501,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c77886257be21c9cd89a4ae7e64860c6f0eefca799bb79127913052bd0eefb3d"
 dependencies = [
  "atspi-common",
+ "atspi-connection",
  "atspi-proxies",
 ]
 
@@ -518,6 +519,18 @@ dependencies = [
  "zbus-lockstep-macros",
  "zbus_names",
  "zvariant",
+]
+
+[[package]]
+name = "atspi-connection"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "43b28a59b7c709ce0f1196405e6eacee35424dad07b4b005c0f9e417d8c2116f"
+dependencies = [
+ "atspi-common",
+ "atspi-proxies",
+ "futures-lite",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -4577,10 +4590,13 @@ version = "0.4.1"
 dependencies = [
  "ab_glyph",
  "ashpd",
+ "async-channel",
+ "atspi",
  "chrono",
  "device_query",
  "epaint_default_fonts 0.37.0",
  "evdev",
+ "futures-lite",
  "image",
  "pipewire",
  "pollster",

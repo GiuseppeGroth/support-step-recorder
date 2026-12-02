@@ -89,6 +89,49 @@ fn a11_project_round_trip() {
     reopened.close();
 }
 
+/// The "after" screenshot (delayed second capture) survives a save and a
+/// reopen in another workspace, as an asset ref kept in the project zip —
+/// the same guarantee `a11_project_round_trip` checks for `screenshot`.
+#[test]
+fn after_screenshot_round_trips_through_a_saved_project() {
+    use ssr_core::session::Session;
+
+    let scratch = Scratch::new("after-screenshot-roundtrip");
+    let ws = workspace(&scratch);
+    let capture = ws.subdir("capture").unwrap();
+    let mut session = Session::new(&capture, Lang::En).unwrap();
+    let before = session.next_screenshot_name();
+    let after = session.next_screenshot_name();
+    std::fs::write(capture.join(&before), webp(8, 8, [10, 0, 0])).unwrap();
+    std::fs::write(capture.join(&after), webp(8, 8, [20, 0, 0])).unwrap();
+    session.record_click(
+        ssr_core::Button::Left,
+        Some((0, 0)),
+        None,
+        Some(before),
+        Some(after),
+    );
+    session.stop();
+    let mut doc = EditorDocument::from_session(&session, ws, "Recording", Lang::En).unwrap();
+
+    let after_ref = doc.steps()[0].after_screenshot.clone().expect("after ref");
+    let path = scratch.path("after.ssrproj");
+    doc.save_project(&path).unwrap();
+    doc.close();
+
+    let (reopened, warnings) =
+        EditorDocument::open_project(&path, workspace(&scratch), &ImportLimits::default())
+            .map_err(|(e, _)| e)
+            .unwrap();
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(reopened.steps()[0].after_screenshot, Some(after_ref.clone()));
+    assert!(reopened.assets().contains(&after_ref));
+
+    let names = zip_names(&path);
+    assert!(names.contains(&after_ref), "{names:?}");
+    reopened.close();
+}
+
 /// A12 + A03 + A19: the exported guide has the report, numbered steps with
 /// the edits, only the images still referenced, escaped text.
 #[test]
@@ -343,7 +386,7 @@ fn legacy_session_export_still_works() {
     let scratch = Scratch::new("legacy-export");
     let dir = scratch.path("session");
     let mut session = ssr_core::Session::new(&dir, Lang::En).unwrap();
-    session.record_click(ssr_core::Button::Left, Some((1, 2)), None, None);
+    session.record_click(ssr_core::Button::Left, Some((1, 2)), None, None, None);
     session.stop();
     let zip = scratch.path("s.zip");
     export::export_zip(&session, &zip, &Progress::new(), Lang::En).unwrap();

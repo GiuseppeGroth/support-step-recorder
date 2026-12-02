@@ -531,7 +531,28 @@ fn selected_step(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>) {
                 crate::image_edit::show(app, ui, &snap.dir);
                 return;
             }
-            match &row.screenshot {
+            let showing_after = app.showing_after == Some(row.id);
+            if row.after_screenshot.is_some() {
+                ui.horizontal(|ui| {
+                    let (t_before, t_after) = (
+                        lang.pick("Avant", "Before", "Antes", "Vorher"),
+                        lang.pick("Après", "After", "Después", "Nachher"),
+                    );
+                    if ui.selectable_label(!showing_after, t_before).clicked() {
+                        app.showing_after = None;
+                    }
+                    if ui.selectable_label(showing_after, t_after).clicked() {
+                        app.showing_after = Some(row.id);
+                    }
+                });
+                ui.add_space(4.0);
+            }
+            let shown = if showing_after {
+                row.after_screenshot.as_ref().or(row.screenshot.as_ref())
+            } else {
+                row.screenshot.as_ref()
+            };
+            match shown {
             Some(name) => match app.textures.full(ui.ctx(), &snap.dir, name) {
                 Some(tex) => {
                     let actions = app.viewer.show(ui, &tex, lang, true);
@@ -775,6 +796,26 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
             {
                 act = 5;
             }
+            if row.after_screenshot.is_some()
+                && widgets::button(
+                    ui,
+                    Kind::Ghost,
+                    Some(Icon::Minus),
+                    lang.pick(
+                        "Retirer la capture « après »",
+                        "Remove \"after\" screenshot",
+                        "Quitar la captura «después»", "„Nachher“-Screenshot entfernen",
+                    ),
+                )
+                .on_hover_text(lang.pick(
+                    "Retire le second cliché pris après le clic ; le reste de l'étape est conservé.",
+                    "Removes the second screenshot taken after the click; the rest of the step stays.",
+                    "Quita el segundo cliché tomado tras el clic; el resto del paso se conserva.", "Entfernt den zweiten, nach dem Klick aufgenommenen Screenshot; der Rest des Schritts bleibt erhalten.",
+                ))
+                .clicked()
+            {
+                act = 9;
+            }
             let typed = matches!(&row.action, Action::Text { content }
                 if !content.is_empty() && content != ssr_core::editor::REDACTED);
             if typed
@@ -861,6 +902,12 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
         7 => app.start_image_edit(id),
         8 => {
             app.edit(|d| d.remove_image_edit(id));
+        }
+        9 => {
+            app.edit(|d| d.detach_after_screenshot(id));
+            if app.showing_after == Some(id) {
+                app.showing_after = None;
+            }
         }
         _ => {}
     }
@@ -1088,6 +1135,13 @@ fn metadata(ui: &mut egui::Ui, row: &StepRow, lang: Lang, grid: Option<usize>) {
                 short_asset(name),
             ));
         }
+        if let Some(name) = &row.after_screenshot {
+            items.push((
+                Icon::Camera,
+                lang.pick("Capture (après)", "Screenshot (after)", "Captura (después)", "Screenshot (nachher)"),
+                short_asset(name),
+            ));
+        }
         return show_items(ui, &items, grid);
     }
     match &row.action {
@@ -1205,6 +1259,13 @@ fn metadata(ui: &mut egui::Ui, row: &StepRow, lang: Lang, grid: Option<usize>) {
         items.push((
             Icon::Camera,
             lang.pick("Capture", "Screenshot", "Captura", "Screenshot"),
+            short_asset(name),
+        ));
+    }
+    if let Some(name) = &row.after_screenshot {
+        items.push((
+            Icon::Camera,
+            lang.pick("Capture (après)", "Screenshot (after)", "Captura (después)", "Screenshot (nachher)"),
             short_asset(name),
         ));
     }

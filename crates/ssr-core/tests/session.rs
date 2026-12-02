@@ -48,7 +48,7 @@ fn records_text_then_click_and_exports() {
     });
 
     // Un clic vide d'abord le texte (étape Text), puis crée l'étape Click.
-    session.record_click(Button::Left, Some((260, 130)), window, None);
+    session.record_click(Button::Left, Some((260, 130)), window, None, None);
     session.stop();
 
     assert_eq!(session.steps.len(), 2, "une étape Text + une étape Click");

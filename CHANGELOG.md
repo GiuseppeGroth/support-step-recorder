@@ -31,3 +31,18 @@ Für die Historie des Originalprojekts siehe dessen eigenes Repository.
   durch Sperren des Bildschirms) wird nicht mehr stillschweigend ein
   veralteter Screenshot von vor der Sperre wiederverwendet; stattdessen
   erscheint ein Platzhalter, bis wieder frische Bilder ankommen.
+- **Automatisches Unkenntlichmachen von Passwortfeldern** (Linux, AT-SPI):
+  wird beim Klick ein fokussiertes Passwortfeld über den
+  Accessibility-Bus erkannt, wird dessen Bereich im Screenshot automatisch
+  verpixelt — zusätzlich zum bestehenden manuellen Schwärzen des eingegebenen
+  Textes, nicht als Ersatz dafür. Funktioniert zuverlässig für GTK/Qt-Anwendungen;
+  bei Electron-/Web-Oberflächen (besonders unter Wayland) ist die
+  Bildschirmposition über diesen Bus nicht immer korrekt, sodass ein Feld dort
+  im Zweifel unverpixelt bleiben kann.
+- **Zweiter Screenshot „danach“** pro Klick-Schritt: zusätzlich zum Bild im
+  Moment des Klicks wird mit einer kurzen Verzögerung ein zweites Bild
+  aufgenommen, das den resultierenden Zustand zeigt (z. B. das ausgefüllte
+  Formular nach der Eingabe). Beide Bilder bleiben erhalten und lassen sich
+  im Editor per Umschalter „Vorher“/„Nachher“ einzeln ansehen, einzeln aus
+  der Anleitung entfernen und werden beide in den HTML-Bericht und das
+  Projekt/die ZIP-Anleitung übernommen.

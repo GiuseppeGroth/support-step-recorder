@@ -31,6 +31,8 @@ pub mod project;
 pub mod recorder;
 #[cfg(target_os = "linux")]
 pub mod screencast;
+#[cfg(target_os = "linux")]
+pub mod sensitive;
 pub mod session;
 pub mod text;
 pub mod workspace;

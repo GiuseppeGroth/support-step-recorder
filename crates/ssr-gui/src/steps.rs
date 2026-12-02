@@ -19,6 +19,9 @@ pub struct StepRow {
     pub id: Uuid,
     pub index: usize,
     pub screenshot: Option<String>,
+    /// Second screenshot, taken with a short delay after the click, showing
+    /// the resulting state (e.g. a filled form); `None` if there isn't one.
+    pub after_screenshot: Option<String>,
     /// Absolute capture time (ms since the Unix epoch).
     pub timestamp_ms: u128,
     /// Time since the start of the session (ms).
@@ -41,6 +44,7 @@ impl StepRow {
             id: st.id.unwrap_or_else(Uuid::new_v4),
             index: st.index,
             screenshot: st.screenshot.clone(),
+            after_screenshot: st.after_screenshot.clone(),
             timestamp_ms: st.timestamp_ms,
             elapsed_ms: st.elapsed_ms,
             action: st.action.clone(),
@@ -62,6 +66,7 @@ impl StepRow {
             action: self.action.clone(),
             window: self.window.clone(),
             screenshot: None,
+            after_screenshot: None,
             description: String::new(),
             title_override: self.title_override.clone(),
             notes: String::new(),

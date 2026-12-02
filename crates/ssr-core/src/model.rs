@@ -164,6 +164,12 @@ pub struct Step {
     /// Nom du fichier WebP de la capture, relatif au dossier de session.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screenshot: Option<String>,
+    /// Capture supplémentaire, prise avec un court délai après le clic, pour
+    /// montrer l'état résultant de l'action (ex. formulaire rempli après la
+    /// saisie). `None` pour une étape sans second cliché, ou pour un guide
+    /// enregistré avant l'ajout de cette fonctionnalité.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_screenshot: Option<String>,
     /// Description lisible de l'étape, façon MS PSR (dans la langue de la session).
     /// Toujours le texte généré à la capture ; un titre saisi dans l'éditeur
     /// va dans `title_override`.
@@ -199,6 +205,7 @@ impl Step {
             },
             window: None,
             screenshot,
+            after_screenshot: None,
             description: String::new(),
             title_override: Some(title).filter(|t| !t.trim().is_empty()),
             notes: String::new(),

@@ -42,7 +42,7 @@ fn a01_stopped_session_becomes_a_guide() {
     for i in 0..5 {
         let name = session.next_screenshot_name();
         std::fs::write(capture.join(&name), webp(8, 8, [i * 40, 0, 0])).unwrap();
-        session.record_click(Button::Left, Some((i as i32, 0)), None, Some(name));
+        session.record_click(Button::Left, Some((i as i32, 0)), None, Some(name), None);
     }
     session.stop();
     let doc = EditorDocument::from_session(&session, ws, "Recording", Lang::En).unwrap();
@@ -54,6 +54,33 @@ fn a01_stopped_session_becomes_a_guide() {
         assert!(ssr_core::assets::is_asset_ref(r), "{r}");
         assert!(doc.assets().contains(r));
     }
+    assert!(!capture.exists(), "the capture folder is cleaned up");
+    doc.close();
+}
+
+/// `from_session` must promote `after_screenshot` into an asset ref just
+/// like `screenshot` — otherwise it keeps pointing at a raw filename in the
+/// capture folder, which `from_session` deletes right after.
+#[test]
+fn stopped_session_promotes_the_after_screenshot_too() {
+    let scratch = Scratch::new("after-screenshot");
+    let ws = workspace(&scratch);
+    let capture = ws.subdir("capture").unwrap();
+    let mut session = Session::new(&capture, Lang::En).unwrap();
+    let before = session.next_screenshot_name();
+    let after = session.next_screenshot_name();
+    std::fs::write(capture.join(&before), webp(8, 8, [10, 0, 0])).unwrap();
+    std::fs::write(capture.join(&after), webp(8, 8, [20, 0, 0])).unwrap();
+    session.record_click(Button::Left, Some((0, 0)), None, Some(before), Some(after));
+    session.stop();
+
+    let doc = EditorDocument::from_session(&session, ws, "Recording", Lang::En).unwrap();
+    let step = &doc.steps()[0];
+    let r = step.screenshot.as_deref().expect("screenshot kept");
+    assert!(ssr_core::assets::is_asset_ref(r), "{r}");
+    let after_r = step.after_screenshot.as_deref().expect("after screenshot kept");
+    assert!(ssr_core::assets::is_asset_ref(after_r), "{after_r}");
+    assert!(doc.assets().contains(after_r));
     assert!(!capture.exists(), "the capture folder is cleaned up");
     doc.close();
 }
@@ -234,7 +261,7 @@ fn redacts_typed_text() {
         title: "Login".into(),
         ..Default::default()
     };
-    session.record_click(Button::Left, None, Some(w), None);
+    session.record_click(Button::Left, None, Some(w), None, None);
     session.stop();
     let mut doc = EditorDocument::from_session(&session, ws, "R", Lang::En).unwrap();
     let id = doc.steps()[0].id.unwrap();
@@ -261,8 +288,8 @@ fn a18_titles_and_languages() {
         app_name: "gnome-control-center".into(),
         ..Default::default()
     };
-    session.record_click(Button::Left, None, Some(w.clone()), None);
-    session.record_click(Button::Right, None, Some(w), None);
+    session.record_click(Button::Left, None, Some(w.clone()), None, None);
+    session.record_click(Button::Right, None, Some(w), None, None);
     session.stop();
     let mut doc = EditorDocument::from_session(&session, ws, "R", Lang::Fr).unwrap();
     let first = doc.steps()[0].id.unwrap();

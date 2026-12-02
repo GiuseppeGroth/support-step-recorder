@@ -43,7 +43,7 @@ pub fn export_zip(
     progress.set(lang.msg_compressing());
     let mut names = vec!["report.html".to_string(), "steps.json".to_string()];
     for step in &session.steps {
-        if let Some(name) = &step.screenshot {
+        for name in step.screenshot.iter().chain(step.after_screenshot.iter()) {
             if !names.contains(name) {
                 names.push(name.clone());
             }
@@ -229,6 +229,10 @@ pub fn render_guide_html(view: &GuideView<'_>, lang: Lang) -> String {
   .step .ctx {{ font-size: .8rem; opacity: .75; margin: 0 0 .5rem; }}
   .step img {{ max-width: 100%; height: auto; border: 1px solid #8886; border-radius: .4rem;
              cursor: zoom-in; }}
+  /* Capture « avant / après » : côte à côte si la place le permet. */
+  .step .images {{ display: flex; flex-wrap: wrap; gap: .75rem; }}
+  .step .images figure {{ flex: 1 1 260px; margin: 0; min-width: 0; }}
+  .step .images figcaption {{ font-size: .75rem; opacity: .75; margin: .25rem 0 0; }}
   .step.typed {{ border-left: 4px solid #d69e2e; }}
   .step .notes {{ white-space: pre-wrap; margin: 0 0 .75rem; line-height: 1.45; }}
   .intro {{ white-space: pre-wrap; margin: 0 0 1.25rem; line-height: 1.5; }}
@@ -341,22 +345,7 @@ fn render_step(step: &Step, number: usize, lang: Lang, show_elapsed: bool) -> St
         format!("<p class=\"notes\">{}</p>", escape(&step.notes))
     };
 
-    let image = step
-        .screenshot
-        .as_ref()
-        .map(|name| {
-            format!(
-                "<img src=\"{}\" alt=\"{} {}\" loading=\"lazy\" onclick=\"zoom(this)\">",
-                escape(name),
-                lang.pick(
-                    "Capture de l'étape",
-                    "Screenshot of step",
-                    "Captura del paso", "Screenshot von Schritt"
-                ),
-                number
-            )
-        })
-        .unwrap_or_default();
+    let image = render_step_images(step, number, lang);
 
     format!(
         r#"<section class="{class}">
@@ -367,6 +356,42 @@ fn render_step(step: &Step, number: usize, lang: Lang, show_elapsed: bool) -> St
 </section>
 "#,
         desc = escape(&desc),
+    )
+}
+
+/// `screenshot` (et `after_screenshot` s'il existe) sous forme d'`<img>` —
+/// côte à côte, chacun légendé, quand il y a les deux.
+fn render_step_images(step: &Step, number: usize, lang: Lang) -> String {
+    let Some(before_name) = &step.screenshot else {
+        return String::new();
+    };
+    let Some(after_name) = &step.after_screenshot else {
+        return format!(
+            "<img src=\"{}\" alt=\"{} {}\" loading=\"lazy\" onclick=\"zoom(this)\">",
+            escape(before_name),
+            lang.pick(
+                "Capture de l'étape",
+                "Screenshot of step",
+                "Captura del paso",
+                "Screenshot von Schritt",
+            ),
+            number,
+        );
+    };
+    let (t_before, t_after) = (
+        lang.pick("Avant", "Before", "Antes", "Vorher"),
+        lang.pick("Après", "After", "Después", "Nachher"),
+    );
+    let figure = |name: &str, caption: &str| {
+        format!(
+            "<figure><img src=\"{}\" alt=\"{caption} {number}\" loading=\"lazy\" onclick=\"zoom(this)\"><figcaption>{caption}</figcaption></figure>",
+            escape(name),
+        )
+    };
+    format!(
+        "<div class=\"images\">{}{}</div>",
+        figure(before_name, t_before),
+        figure(after_name, t_after),
     )
 }
 
@@ -417,5 +442,56 @@ mod tests {
 
         drop(archive);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn export_zip_includes_the_after_screenshot() {
+        let dir = std::env::temp_dir().join("ssr-export-after-test");
+        let _ = fs::remove_dir_all(&dir);
+        let mut session = Session::new(&dir, Lang::En).expect("session");
+        let before = session.next_screenshot_name();
+        let after = session.next_screenshot_name();
+        fs::write(dir.join(&before), b"before").expect("before file");
+        fs::write(dir.join(&after), b"after").expect("after file");
+        session.record_click(
+            crate::input::Button::Left,
+            None,
+            None,
+            Some(before.clone()),
+            Some(after.clone()),
+        );
+
+        let zip_path = dir.join("out.zip");
+        export_zip(&session, &zip_path, &Progress::new(), Lang::En).expect("export");
+
+        let f = File::open(&zip_path).expect("open archive");
+        let mut archive = zip::ZipArchive::new(f).expect("the archive must be readable");
+        let names: Vec<String> = (0..archive.len())
+            .map(|i| archive.by_index(i).unwrap().name().unwrap().to_string())
+            .collect();
+        assert!(names.contains(&before), "{names:?}");
+        assert!(names.contains(&after), "{names:?}");
+
+        drop(archive);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn render_step_images_shows_both_before_and_after() {
+        let mut step = Step::manual("t", Some("before.webp".into()));
+        step.after_screenshot = Some("after.webp".into());
+        let html = render_step_images(&step, 1, Lang::De);
+        assert!(html.contains("before.webp"));
+        assert!(html.contains("after.webp"));
+        assert!(html.contains("Vorher"));
+        assert!(html.contains("Nachher"));
+    }
+
+    #[test]
+    fn render_step_images_single_when_no_after() {
+        let step = Step::manual("t", Some("before.webp".into()));
+        let html = render_step_images(&step, 1, Lang::En);
+        assert!(html.contains("before.webp"));
+        assert!(!html.contains("<figure"));
     }
 }
