@@ -24,6 +24,10 @@ zip.workspace = true
 chrono.workspace = true
 uuid.workspace = true
 sha2.workspace = true
+# Rendu du texte des annotations : police embarquée, aucune dépendance à une
+# police système (déjà dans l'arbre de dépendances via egui/epaint).
+ab_glyph = "0.2"
+epaint_default_fonts = "0.37"
 
 # Backend d'entrées pour Wayland (lecture de /dev/input).
 [target.'cfg(target_os = "linux")'.dependencies]

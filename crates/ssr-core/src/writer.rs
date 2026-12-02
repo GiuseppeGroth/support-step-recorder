@@ -91,13 +91,23 @@ fn write_job(job: Job) -> std::io::Result<()> {
         Pixels::Rgba(img) => img,
         #[cfg(target_os = "linux")]
         Pixels::Portal(frame) => {
+            let cursor = frame.cursor();
             // Recadre sur le contenu (retire le noir dont Mutter entoure les
-            // captures de fenêtre).
-            let (rgba, w, h) = frame
+            // captures de fenêtre) ; (x0, y0) = origine du recadrage, pour
+            // recaler la position du curseur dans l'image recadrée.
+            let (rgba, w, h, x0, y0) = frame
                 .to_rgba_cropped()
                 .ok_or_else(|| std::io::Error::other("format de frame non géré"))?;
-            RgbaImage::from_raw(w, h, rgba)
-                .ok_or_else(|| std::io::Error::other("dimensions de frame incohérentes"))?
+            let mut image = RgbaImage::from_raw(w, h, rgba)
+                .ok_or_else(|| std::io::Error::other("dimensions de frame incohérentes"))?;
+            // Marque l'endroit du clic (même anneau rouge que sous X11) :
+            // indispensable quand la source partagée est tout l'espace de
+            // travail (plusieurs écrans), où il n'y a sinon aucun moyen de
+            // retrouver où l'action a eu lieu pour la recadrer ensuite.
+            if let Some((cx, cy)) = cursor {
+                crate::capture::draw_click_marker(&mut image, cx - x0, cy - y0);
+            }
+            image
         }
     };
     let bytes = encode_webp(&image, job.quality);

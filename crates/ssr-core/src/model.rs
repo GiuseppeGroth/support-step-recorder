@@ -55,6 +55,80 @@ impl StepKind {
     }
 }
 
+/// A rectangle relative to an image (0.0–1.0, top-left origin): what a crop
+/// keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CropRect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+/// A shape drawn on a screenshot. Coordinates are relative (0.0–1.0) to the
+/// *full, original* image — independent of any crop, so drawing an arrow and
+/// cropping in either order lands in the same place.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Annotation {
+    Arrow {
+        from: (f32, f32),
+        to: (f32, f32),
+        #[serde(default = "Annotation::default_color")]
+        color: [u8; 3],
+    },
+    /// An outlined rectangle, e.g. to frame a button.
+    Rect {
+        from: (f32, f32),
+        to: (f32, f32),
+        #[serde(default = "Annotation::default_color")]
+        color: [u8; 3],
+    },
+    /// A free-hand line through a sequence of points.
+    Freehand {
+        points: Vec<(f32, f32)>,
+        #[serde(default = "Annotation::default_color")]
+        color: [u8; 3],
+    },
+    /// A region made unrecognizable (mosaic), e.g. to hide a name or email.
+    Pixelate { from: (f32, f32), to: (f32, f32) },
+    /// A short text label.
+    Text {
+        at: (f32, f32),
+        text: String,
+        #[serde(default = "Annotation::default_color")]
+        color: [u8; 3],
+    },
+}
+
+impl Annotation {
+    fn default_color() -> [u8; 3] {
+        [226, 54, 56]
+    }
+}
+
+/// A non-destructive edit of a step's screenshot: an optional crop and a
+/// list of annotations, always re-applied to the *original* image (`source`,
+/// an asset reference) rather than to an already-edited copy. The step's
+/// `screenshot` holds the baked (flattened) result, ready to display and
+/// export like any other image; `source` only exists so the edit can be
+/// reopened and redone without quality loss.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImageEdit {
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crop: Option<CropRect>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub annotations: Vec<Annotation>,
+}
+
+impl ImageEdit {
+    /// Neither a crop nor an annotation: baking it would change nothing.
+    pub fn is_empty(&self) -> bool {
+        self.crop.is_none() && self.annotations.is_empty()
+    }
+}
+
 /// D'où vient une étape importée depuis un autre enregistrement.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StepSource {
@@ -105,6 +179,10 @@ pub struct Step {
     pub source: Option<StepSource>,
     #[serde(default, skip_serializing_if = "StepKind::is_captured")]
     pub kind: StepKind,
+    /// A crop/annotation edit applied to `screenshot`; `None` for an
+    /// untouched screenshot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edit: Option<ImageEdit>,
 }
 
 impl Step {
@@ -126,6 +204,7 @@ impl Step {
             notes: String::new(),
             source: None,
             kind: StepKind::Manual,
+            edit: None,
         }
     }
 
@@ -141,7 +220,7 @@ impl Step {
     pub fn auto_title(&self, lang: Lang) -> String {
         if self.kind == StepKind::Manual {
             return lang
-                .pick("Étape sans titre", "Untitled step", "Paso sin título")
+                .pick("Étape sans titre", "Untitled step", "Paso sin título", "Schritt ohne Titel")
                 .to_string();
         }
         let window = self.window.as_ref().map(|w| {
@@ -180,6 +259,7 @@ impl Step {
                 Lang::Fr => "la fenêtre active".to_string(),
                 Lang::En => "the active window".to_string(),
                 Lang::Es => "la ventana activa".to_string(),
+                Lang::De => "das aktive Fenster".to_string(),
             });
 
         match action {
@@ -189,6 +269,7 @@ impl Step {
                     Lang::Fr => format!("Clic {b} sur {target}"),
                     Lang::En => format!("{} click on {target}", capitalize(&b)),
                     Lang::Es => format!("Clic {b} en {target}"),
+                    Lang::De => format!("Klick {b} auf {target}"),
                 }
             }
             Action::Text { content } => {
@@ -197,6 +278,7 @@ impl Step {
                     Lang::Fr => format!("Saisie « {shown} » dans {target}"),
                     Lang::En => format!("Typed “{shown}” in {target}"),
                     Lang::Es => format!("Escribió «{shown}» en {target}"),
+                    Lang::De => format!("Eingabe „{shown}“ in {target}"),
                 }
             }
         }

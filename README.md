@@ -5,6 +5,26 @@
 
 **[🇬🇧 English](#-english) · [🇫🇷 Français](#-français)**
 
+## Fork notice
+
+This is **Giuseppe Groth's personal fork** of
+[Le-Syl21/support-step-recorder](https://github.com/Le-Syl21/support-step-recorder),
+with extra features (German UI language, more image-annotation tools,
+pause/resume while recording, Wayland click detection — see
+[`CHANGELOG.md`](CHANGELOG.md)). **Use at your own risk**: as stated in the
+[`LICENSE`](LICENSE) (MIT), it is provided "as is", without warranty of any
+kind. If you redistribute this fork or a modified version of it, please keep
+the copyright notice and credit whoever made the changes you are carrying
+forward — both the original project's and this fork's.
+
+Dies ist **Giuseppe Groths privater Fork** von
+[Le-Syl21/support-step-recorder](https://github.com/Le-Syl21/support-step-recorder),
+mit zusätzlichen Funktionen (siehe [`CHANGELOG.md`](CHANGELOG.md)). **Nutzung
+auf eigene Gefahr**: wie in der [`LICENSE`](LICENSE) (MIT) festgehalten, wird
+die Software ohne jede Gewährleistung bereitgestellt. Wer diesen Fork oder
+eine veränderte Version davon weitergibt, sollte den Urheberrechtshinweis
+erhalten und bei Änderungen die jeweiligen Autoren nennen.
+
 ## Community & support
 
 Questions, bug reports, beta testing, or just want to chat? Join the Discord:

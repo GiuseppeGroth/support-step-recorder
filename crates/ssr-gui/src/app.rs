@@ -46,6 +46,8 @@ pub enum Status {
     Stopped(usize),
     StartFailed(String),
     Working,
+    /// Steps appended to the open guide by "continue recording".
+    Appended(usize),
     Exported(PathBuf),
     ExportFailed(String),
     Saved(PathBuf),
@@ -62,11 +64,11 @@ pub enum Status {
 impl Status {
     pub fn text(&self, lang: Lang) -> String {
         match self {
-            Status::Ready => lang.pick("Prêt.", "Ready.", "Listo.").into(),
+            Status::Ready => lang.pick("Prêt.", "Ready.", "Listo.", "Bereit.").into(),
             Status::Recording(backend) => {
                 format!(
                     "{} [{backend}]…",
-                    lang.pick("Enregistrement", "Recording", "Grabando")
+                    lang.pick("Enregistrement", "Recording", "Grabando", "Aufnahme läuft")
                 )
             }
             Status::Stopped(n) => format!(
@@ -74,25 +76,33 @@ impl Status {
                 lang.pick(
                     "Enregistrement arrêté —",
                     "Recording stopped —",
-                    "Grabación detenida —"
+                    "Grabación detenida —", "Aufnahme beendet —"
                 ),
                 lang.pick(
                     "étape(s). Relisez et modifiez le guide.",
                     "step(s). Review and edit the guide.",
-                    "paso(s). Revisa y edita la guía."
+                    "paso(s). Revisa y edita la guía.", "Schritt(e). Anleitung prüfen und bearbeiten."
                 )
             ),
             Status::StartFailed(err) => {
                 format!(
                     "{} {err}",
-                    lang.pick("Échec du démarrage :", "Start failed:", "Error al iniciar:")
+                    lang.pick("Échec du démarrage :", "Start failed:", "Error al iniciar:", "Start fehlgeschlagen:")
                 )
             }
-            Status::Working => lang.pick("Traitement…", "Working…", "Procesando…").into(),
+            Status::Working => lang.pick("Traitement…", "Working…", "Procesando…", "Wird verarbeitet…").into(),
+            Status::Appended(n) => format!(
+                "{n} {}",
+                lang.pick(
+                    "étape(s) ajoutée(s) au guide.",
+                    "step(s) added to the guide.",
+                    "paso(s) añadido(s) a la guía.", "Schritt(e) zur Anleitung hinzugefügt."
+                )
+            ),
             Status::Exported(path) => {
                 format!(
                     "{} {}",
-                    lang.pick("Guide exporté :", "Guide exported:", "Guía exportada:"),
+                    lang.pick("Guide exporté :", "Guide exported:", "Guía exportada:", "Anleitung exportiert:"),
                     path.display()
                 )
             }
@@ -102,7 +112,7 @@ impl Status {
                     lang.pick(
                         "Échec de l'export :",
                         "Export failed:",
-                        "Error al exportar:"
+                        "Error al exportar:", "Export fehlgeschlagen:"
                     )
                 )
             }
@@ -112,7 +122,7 @@ impl Status {
                     lang.pick(
                         "Projet enregistré :",
                         "Project saved:",
-                        "Proyecto guardado:"
+                        "Proyecto guardado:", "Projekt gespeichert:"
                     ),
                     path.display()
                 )
@@ -122,11 +132,11 @@ impl Status {
                 lang.pick(
                     "Échec de l'enregistrement :",
                     "Save failed:",
-                    "Error al guardar:"
+                    "Error al guardar:", "Speichern fehlgeschlagen:"
                 )
             ),
             Status::Opened(title) => {
-                format!("{} {title}", lang.pick("Ouvert :", "Opened:", "Abierto:"))
+                format!("{} {title}", lang.pick("Ouvert :", "Opened:", "Abierto:", "Geöffnet:"))
             }
             Status::OpenFailed(err) => {
                 format!(
@@ -134,7 +144,7 @@ impl Status {
                     lang.pick(
                         "Ouverture impossible :",
                         "Could not open:",
-                        "No se pudo abrir:"
+                        "No se pudo abrir:", "Öffnen nicht möglich:"
                     )
                 )
             }
@@ -143,31 +153,31 @@ impl Status {
                 lang.pick(
                     "étape(s) importée(s).",
                     "step(s) imported.",
-                    "paso(s) importado(s)."
+                    "paso(s) importado(s).", "Schritt(e) importiert."
                 )
             ),
             Status::Undone(k) => format!(
                 "{} {}",
-                lang.pick("Annulé :", "Undone:", "Deshecho:"),
+                lang.pick("Annulé :", "Undone:", "Deshecho:", "Rückgängig gemacht:"),
                 k.label(lang)
             ),
             Status::Redone(k) => format!(
                 "{} {}",
-                lang.pick("Rétabli :", "Redone:", "Rehecho:"),
+                lang.pick("Rétabli :", "Redone:", "Rehecho:", "Wiederholt:"),
                 k.label(lang)
             ),
             Status::Interrupted => lang
                 .pick(
                     "Opération interrompue.",
                     "Operation interrupted.",
-                    "Operación interrumpida.",
+                    "Operación interrumpida.", "Vorgang unterbrochen.",
                 )
                 .into(),
             Status::Discarded => lang
                 .pick(
                     "Guide fermé sans enregistrer.",
                     "Guide closed without saving.",
-                    "Guía cerrada sin guardar.",
+                    "Guía cerrada sin guardar.", "Anleitung ohne Speichern geschlossen.",
                 )
                 .into(),
         }
@@ -223,7 +233,7 @@ enum JobResult {
 struct Job {
     rx: Receiver<JobResult>,
     /// Shown in the progress dialog.
-    pub title: (&'static str, &'static str, &'static str),
+    pub title: (&'static str, &'static str, &'static str, &'static str),
     pub dest: Option<PathBuf>,
 }
 
@@ -283,6 +293,11 @@ pub struct App {
     pub recoverable: Vec<Recoverable>,
     /// Shows the keyboard-capture notice before the first recording.
     pub privacy_prompt: bool,
+    /// The privacy prompt was raised by "continue recording", not a fresh
+    /// one: `accept_privacy` must not close the open guide.
+    continue_after_privacy: bool,
+    /// The screenshot being cropped/annotated, if any.
+    pub image_edit: Option<crate::image_edit::ImageEditState>,
     /// Warnings to show (images that could not be imported…).
     pub notice: Option<(String, Vec<String>)>,
     /// The window may close (unsaved work was dealt with).
@@ -324,6 +339,8 @@ impl App {
             dragging: None,
             recoverable: workspace::scan_abandoned(&workspace::workspaces_root()),
             privacy_prompt: false,
+            continue_after_privacy: false,
+            image_edit: None,
             notice: None,
             allow_close: false,
             lang: prefs.lang(),
@@ -340,8 +357,8 @@ impl App {
     }
 
     /// Translation shortcut: the string in the current language.
-    pub fn t(&self, fr: &'static str, en: &'static str, es: &'static str) -> &'static str {
-        self.lang.pick(fr, en, es)
+    pub fn t(&self, fr: &'static str, en: &'static str, es: &'static str, de: &'static str) -> &'static str {
+        self.lang.pick(fr, en, es, de)
     }
 
     pub fn set_lang(&mut self, lang: Lang) {
@@ -364,7 +381,7 @@ impl App {
         self.job.is_some()
     }
 
-    pub fn job_title(&self) -> Option<(&'static str, &'static str, &'static str)> {
+    pub fn job_title(&self) -> Option<(&'static str, &'static str, &'static str, &'static str)> {
         self.job.as_ref().map(|j| j.title)
     }
 
@@ -450,9 +467,32 @@ impl App {
     pub fn start(&mut self) {
         if !self.prefs.privacy_ack {
             self.privacy_prompt = true;
+            self.continue_after_privacy = false;
             return;
         }
         self.close_doc();
+        self.begin_recording();
+    }
+
+    /// Record more steps and append them to the *open* guide at Stop,
+    /// instead of starting a new one ("continue recording").
+    pub fn continue_recording(&mut self) {
+        if !self.can_edit() {
+            return;
+        }
+        if !self.prefs.privacy_ack {
+            self.privacy_prompt = true;
+            self.continue_after_privacy = true;
+            return;
+        }
+        self.begin_recording();
+    }
+
+    /// Start the `Recorder` itself; `self.doc` is left untouched, so the
+    /// caller decides whether this is a fresh recording (closed first) or a
+    /// continued one (kept, appended to at Stop).
+    fn begin_recording(&mut self) {
+        self.image_edit = None;
         let ws = match Workspace::create() {
             Ok(ws) => ws,
             Err(e) => {
@@ -473,7 +513,9 @@ impl App {
                 self.status = Status::Recording(rec.backend_name());
                 self.recorder = Some(rec);
                 self.rec_workspace = Some(ws);
-                self.reset_review();
+                if self.doc.is_none() {
+                    self.reset_review();
+                }
             }
             Err(err) => {
                 ws.discard();
@@ -486,10 +528,41 @@ impl App {
     pub fn accept_privacy(&mut self) {
         self.privacy_prompt = false;
         self.prefs.privacy_ack = true;
-        self.start();
+        if std::mem::take(&mut self.continue_after_privacy) {
+            self.begin_recording();
+        } else {
+            self.close_doc();
+            self.begin_recording();
+        }
     }
 
-    /// Stop: straight into the editor, nothing written outside the workspace.
+    /// The privacy notice was declined: nothing starts.
+    pub fn cancel_privacy(&mut self) {
+        self.privacy_prompt = false;
+        self.continue_after_privacy = false;
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.recorder.as_ref().is_some_and(|r| r.is_paused())
+    }
+
+    /// Suspend capture: clicks and typed text stop creating steps until
+    /// resumed. Visible in the recording band so it is never silent.
+    pub fn pause_recording(&mut self) {
+        if let Some(r) = &self.recorder {
+            r.pause();
+        }
+    }
+
+    pub fn resume_recording(&mut self) {
+        if let Some(r) = &self.recorder {
+            r.resume();
+        }
+    }
+
+    /// Stop: into the editor. A fresh recording becomes a new guide;
+    /// recording started with [`continue_recording`] is appended to the
+    /// guide that was already open instead.
     pub fn stop(&mut self) {
         let Some(rec) = self.recorder.take() else {
             return;
@@ -498,13 +571,27 @@ impl App {
         let Some(ws) = self.rec_workspace.take() else {
             return;
         };
+        if let Some(doc) = &mut self.doc {
+            let ids = session
+                .lock()
+                .ok()
+                .and_then(|s| doc.append_session(&s).ok())
+                .unwrap_or_default();
+            ws.discard();
+            self.status = Status::Appended(ids.len());
+            if let Some(first) = ids.first() {
+                self.select(*first);
+            }
+            return;
+        }
         let title = format!(
             "{} {}",
-            self.t("Enregistrement du", "Recording of", "Grabación del"),
+            self.t("Enregistrement du", "Recording of", "Grabación del", "Aufnahme vom"),
             chrono::Local::now().format(match self.lang {
                 Lang::Fr => "%d/%m/%Y %H:%M",
                 Lang::En => "%Y-%m-%d %H:%M",
                 Lang::Es => "%d/%m/%Y %H:%M",
+                Lang::De => "%d.%m.%Y %H:%M",
             })
         );
         let result = match session.lock() {
@@ -524,7 +611,7 @@ impl App {
 
     fn spawn(
         &mut self,
-        title: (&'static str, &'static str, &'static str),
+        title: (&'static str, &'static str, &'static str, &'static str),
         dest: Option<PathBuf>,
         work: impl FnOnce(&Progress) -> JobResult + Send + 'static,
     ) {
@@ -576,6 +663,7 @@ impl App {
                             "Certaines images n'ont pas pu être reprises",
                             "Some images could not be brought in",
                             "No se pudieron incorporar algunas imágenes",
+                            "Einige Bilder konnten nicht übernommen werden",
                         )
                         .into(),
                         warnings,
@@ -585,7 +673,7 @@ impl App {
             JobResult::ForImport { recordings, errors } => {
                 if !errors.is_empty() {
                     self.notice = Some((
-                        self.t("Import impossible", "Import failed", "No se pudo importar")
+                        self.t("Import impossible", "Import failed", "No se pudo importar", "Import nicht möglich")
                             .into(),
                         errors,
                     ));
@@ -624,10 +712,10 @@ impl App {
                 let name = format!("{}.{PROJECT_EXT}", steps::file_stem(&doc.metadata().title));
                 let mut d = self
                     .dialog()
-                    .set_title(self.t("Enregistrer le projet", "Save project", "Guardar proyecto"))
+                    .set_title(self.t("Enregistrer le projet", "Save project", "Guardar proyecto", "Projekt speichern"))
                     .set_file_name(name)
                     .add_filter(
-                        self.t("Projet SSR", "SSR project", "Proyecto SSR"),
+                        self.t("Projet SSR", "SSR project", "Proyecto SSR", "SSR-Projekt"),
                         &[PROJECT_EXT],
                     );
                 if let Some(dir) = doc.project_path().and_then(|p| p.parent()) {
@@ -645,7 +733,7 @@ impl App {
                     if path.exists() {
                         self.status = Status::SaveFailed(format!(
                             "{} {}",
-                            self.t("existe déjà :", "already exists:", "ya existe:"),
+                            self.t("existe déjà :", "already exists:", "ya existe:", "existiert bereits:"),
                             path.display()
                         ));
                         return;
@@ -661,6 +749,7 @@ impl App {
                 "Enregistrement du projet…",
                 "Saving project…",
                 "Guardando el proyecto…",
+                "Projekt wird gespeichert…",
             ),
             Some(target.clone()),
             move |_| match ssr_core::project::save_project(&snap, &target) {
@@ -686,10 +775,11 @@ impl App {
                 "Exporter le guide (ZIP + HTML)",
                 "Export guide (ZIP + HTML)",
                 "Exportar guía (ZIP + HTML)",
+                "Anleitung exportieren (ZIP + HTML)",
             ))
             .set_file_name(name)
             .add_filter(
-                self.t("Archive ZIP", "ZIP archive", "Archivo ZIP"),
+                self.t("Archive ZIP", "ZIP archive", "Archivo ZIP", "ZIP-Archiv"),
                 &["zip"],
             );
         if let Some(dir) = doc.export_path().and_then(|p| p.parent()) {
@@ -707,6 +797,7 @@ impl App {
                     "c'est le fichier du projet ; choisissez un autre nom.",
                     "that is the project file; choose another name.",
                     "es el archivo del proyecto; elige otro nombre.",
+                    "das ist die Projektdatei; wählen Sie einen anderen Namen.",
                 )
                 .into(),
             );
@@ -719,6 +810,7 @@ impl App {
                 "Export du guide…",
                 "Exporting guide…",
                 "Exportando la guía…",
+                "Anleitung wird exportiert…",
             ),
             Some(path.clone()),
             move |progress| match export::export_guide(&snap, &path, progress, lang) {
@@ -734,9 +826,9 @@ impl App {
     fn open_project(&mut self) {
         let Some(path) = self
             .dialog()
-            .set_title(self.t("Ouvrir un projet", "Open project", "Abrir proyecto"))
+            .set_title(self.t("Ouvrir un projet", "Open project", "Abrir proyecto", "Projekt öffnen"))
             .add_filter(
-                self.t("Projet SSR", "SSR project", "Proyecto SSR"),
+                self.t("Projet SSR", "SSR project", "Proyecto SSR", "SSR-Projekt"),
                 &[PROJECT_EXT],
             )
             .pick_file()
@@ -754,12 +846,14 @@ impl App {
                 "Ouvrir un enregistrement",
                 "Open recording",
                 "Abrir grabación",
+                "Aufnahme öffnen",
             ))
             .add_filter(
                 self.t(
                     "Enregistrement ou projet",
                     "Recording or project",
                     "Grabación o proyecto",
+                    "Aufnahme oder Projekt",
                 ),
                 &["zip", PROJECT_EXT],
             )
@@ -785,6 +879,7 @@ impl App {
                     "Ouverture du projet…",
                     "Opening project…",
                     "Abriendo el proyecto…",
+                    "Projekt wird geöffnet…",
                 ),
                 Some(path.clone()),
                 move |_| {
@@ -811,6 +906,7 @@ impl App {
                 "Ouverture de l'enregistrement…",
                 "Opening recording…",
                 "Abriendo la grabación…",
+                "Aufnahme wird geöffnet…",
             ),
             Some(path.clone()),
             move |_| {
@@ -864,12 +960,14 @@ impl App {
                 "Importer des étapes d'enregistrements",
                 "Import steps from recordings",
                 "Importar pasos de grabaciones",
+                "Schritte aus Aufnahmen importieren",
             ))
             .add_filter(
                 self.t(
                     "Enregistrement ou projet",
                     "Recording or project",
                     "Grabación o proyecto",
+                    "Aufnahme oder Projekt",
                 ),
                 &["zip", PROJECT_EXT],
             )
@@ -889,6 +987,7 @@ impl App {
                 "Lecture des enregistrements…",
                 "Reading recordings…",
                 "Leyendo las grabaciones…",
+                "Aufnahmen werden gelesen…",
             ),
             None,
             move |_| {
@@ -918,7 +1017,7 @@ impl App {
         }
         let Some(path) = self
             .dialog()
-            .set_title(self.t("Ajouter une image", "Add image", "Añadir imagen"))
+            .set_title(self.t("Ajouter une image", "Add image", "Añadir imagen", "Bild hinzufügen"))
             .add_filter("Image", &["png", "jpg", "jpeg", "webp"])
             .pick_file()
         else {
@@ -1182,6 +1281,20 @@ impl App {
         self.edit(|d| d.move_steps_to(&ids, slot));
     }
 
+    /// Open the screenshot editor (crop/arrows) for a step.
+    pub fn start_image_edit(&mut self, id: Uuid) {
+        if !self.can_edit() {
+            return;
+        }
+        let Some(doc) = &self.doc else { return };
+        let Some(step) = doc.step(id) else { return };
+        let Some(state) = crate::image_edit::ImageEditState::new(id, step) else {
+            return;
+        };
+        self.commit_draft();
+        self.image_edit = Some(state);
+    }
+
     /// Insert a new written step after the selected one.
     pub fn add_written_step(&mut self) {
         let Some(doc) = &self.doc else { return };
@@ -1190,7 +1303,7 @@ impl App {
             .and_then(|id| doc.position(id))
             .map(|p| p + 1)
             .unwrap_or(doc.steps().len());
-        let title = self.t("Nouvelle étape", "New step", "Nuevo paso");
+        let title = self.t("Nouvelle étape", "New step", "Nuevo paso", "Neuer Schritt");
         if let Some(id) = self.edit(|d| d.add_manual_step(pos, title, None)) {
             self.select(id);
         }
@@ -1268,6 +1381,7 @@ impl App {
         self.pending_image = None;
         self.guide_info = None;
         self.snapshot_key = None;
+        self.image_edit = None;
     }
 
     /// Refresh the snapshot (only when the guide changed).
@@ -1303,6 +1417,7 @@ impl App {
             || self.notice.is_some()
             || self.is_busy()
             || self.enlarged.is_some()
+            || self.image_edit.is_some()
     }
 
     /// Up/Down (and Home/End) move through the steps; the editing shortcuts.

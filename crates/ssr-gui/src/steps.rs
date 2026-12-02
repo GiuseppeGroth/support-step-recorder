@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use ssr_core::{
-    session::Session, Action, EditorDocument, Lang, Step, StepKind, StepSource, WindowInfo,
+    session::Session, Action, EditorDocument, ImageEdit, Lang, Step, StepKind, StepSource,
+    WindowInfo,
 };
 use uuid::Uuid;
 
@@ -28,6 +29,8 @@ pub struct StepRow {
     pub notes: String,
     pub kind: StepKind,
     pub source: Option<StepSource>,
+    /// The crop/annotations applied to `screenshot`, if any.
+    pub edit: Option<ImageEdit>,
 }
 
 impl StepRow {
@@ -46,6 +49,7 @@ impl StepRow {
             notes: st.notes.clone(),
             kind: st.kind,
             source: st.source.clone(),
+            edit: st.edit.clone(),
         }
     }
 
@@ -63,6 +67,7 @@ impl StepRow {
             notes: String::new(),
             source: None,
             kind: self.kind,
+            edit: None,
         }
     }
 
@@ -98,7 +103,7 @@ impl StepRow {
         }
         if self.is_manual() {
             return lang
-                .pick("Étape rédigée", "Written step", "Paso redactado")
+                .pick("Étape rédigée", "Written step", "Paso redactado", "Verfasster Schritt")
                 .to_string();
         }
         match &self.action {
@@ -108,10 +113,11 @@ impl StepRow {
                     Lang::Fr => format!("Clic {b}"),
                     Lang::Es => format!("Clic {b}"),
                     Lang::En => format!("{} click", capitalize(&b)),
+                    Lang::De => format!("Klick {b}"),
                 }
             }
             Action::Text { .. } => lang
-                .pick("Saisie au clavier", "Typing", "Escritura con el teclado")
+                .pick("Saisie au clavier", "Typing", "Escritura con el teclado", "Tastatureingabe")
                 .to_string(),
         }
     }
@@ -205,6 +211,7 @@ pub fn human_date(ms: u128, lang: Lang) -> String {
         Lang::Fr => "%d/%m/%Y %H:%M:%S",
         Lang::En => "%Y-%m-%d %H:%M:%S",
         Lang::Es => "%d/%m/%Y %H:%M:%S",
+        Lang::De => "%d.%m.%Y %H:%M:%S",
     };
     chrono::DateTime::from_timestamp_millis(ms as i64)
         .map(|dt| dt.with_timezone(&chrono::Local).format(fmt).to_string())
@@ -225,7 +232,7 @@ pub fn clock(secs: u64) -> String {
 pub fn offset(ms: u128, lang: Lang) -> String {
     let s = format!("+{:.1} s", ms as f64 / 1000.0);
     match lang {
-        Lang::Fr | Lang::Es => s.replace('.', ","),
+        Lang::Fr | Lang::Es | Lang::De => s.replace('.', ","),
         Lang::En => s,
     }
 }
@@ -267,5 +274,6 @@ mod tests {
         assert_eq!(offset(12_400, Lang::En), "+12.4 s");
         assert_eq!(offset(12_400, Lang::Fr), "+12,4 s");
         assert_eq!(offset(12_400, Lang::Es), "+12,4 s");
+        assert_eq!(offset(12_400, Lang::De), "+12,4 s");
     }
 }

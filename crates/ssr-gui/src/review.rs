@@ -58,7 +58,7 @@ fn steps_list(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>, nav: bo
     // Keep the panel at its own width, whatever its content.
     ui.set_min_width(ui.available_width());
     ui.horizontal(|ui| {
-        widgets::eyebrow(ui, lang.pick("Étapes", "Steps", "Pasos"));
+        widgets::eyebrow(ui, lang.pick("Étapes", "Steps", "Pasos", "Schritte"));
         ui.label(
             RichText::new(rows.len().to_string())
                 .size(theme::SIZE_EYEBROW)
@@ -74,7 +74,7 @@ fn steps_list(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>, nav: bo
             RichText::new(lang.pick(
                 "Aucune étape pour l'instant.",
                 "No steps yet.",
-                "Aún no hay pasos.",
+                "Aún no hay pasos.", "Noch keine Schritte.",
             ))
             .color(p.text_faint),
         );
@@ -359,7 +359,7 @@ fn step_row(
     let second = match &row.action {
         _ if row.is_manual() => {
             if row.notes.is_empty() {
-                lang.pick("Étape rédigée", "Written step", "Paso redactado")
+                lang.pick("Étape rédigée", "Written step", "Paso redactado", "Verfasster Schritt")
                     .into()
             } else {
                 row.notes.lines().next().unwrap_or_default().to_string()
@@ -368,7 +368,7 @@ fn step_row(
         _ if row.custom_title().is_some() => row.auto_description(lang),
         Action::Text { content } => format!("\u{201c}{}\u{201d}", steps::shown_text(content)),
         Action::Click { .. } => row.target().unwrap_or_else(|| {
-            lang.pick("Fenêtre inconnue", "Unknown window", "Ventana desconocida")
+            lang.pick("Fenêtre inconnue", "Unknown window", "Ventana desconocida", "Unbekanntes Fenster")
                 .into()
         }),
     };
@@ -401,7 +401,7 @@ fn step_row(
             .on_hover_text(lang.pick(
             "Glisser pour déplacer · Alt+↑/↓\nCtrl+clic / Maj+clic : sélectionner plusieurs étapes",
             "Drag to move · Alt+Up/Down\nCtrl+click / Shift+click: select several steps",
-            "Arrastra para mover · Alt+↑/↓\nCtrl+clic / Mayús+clic: seleccionar varios pasos",
+            "Arrastra para mover · Alt+↑/↓\nCtrl+clic / Mayús+clic: seleccionar varios pasos", "Ziehen, um zu verschieben · Alt+↑/↓\nStrg+Klick / Umschalt+Klick: mehrere Schritte auswählen",
         ))
     } else {
         resp.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -445,7 +445,7 @@ fn selected_step(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>) {
 
     let mut eyebrow = format!(
         "{} {} / {}",
-        lang.pick("Étape", "Step", "Paso"),
+        lang.pick("Étape", "Step", "Paso", "Schritt"),
         current + 1,
         snap.rows.len()
     );
@@ -499,9 +499,9 @@ fn selected_step(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>) {
                 ui.set_width(ui.available_width());
                 egui::CollapsingHeader::new(
                     RichText::new(if editable {
-                        lang.pick("Modifier l'étape", "Edit step", "Editar paso")
+                        lang.pick("Modifier l'étape", "Edit step", "Editar paso", "Schritt bearbeiten")
                     } else {
-                        lang.pick("Détails de l'étape", "Step details", "Detalles del paso")
+                        lang.pick("Détails de l'étape", "Step details", "Detalles del paso", "Schrittdetails")
                     })
                     .size(theme::SIZE_SMALL)
                     .color(p.text_muted),
@@ -526,7 +526,12 @@ fn selected_step(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>) {
 
     egui::CentralPanel::default()
         .frame(egui::Frame::new())
-        .show(ui, |ui| match &row.screenshot {
+        .show(ui, |ui| {
+            if app.image_edit.as_ref().is_some_and(|s| s.step_id == row.id) {
+                crate::image_edit::show(app, ui, &snap.dir);
+                return;
+            }
+            match &row.screenshot {
             Some(name) => match app.textures.full(ui.ctx(), &snap.dir, name) {
                 Some(tex) => {
                     let actions = app.viewer.show(ui, &tex, lang, true);
@@ -539,13 +544,13 @@ fn selected_step(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>) {
                         lang.pick(
                             "Capture en cours d'écriture…",
                             "Screenshot being written…",
-                            "Escribiendo la captura…",
+                            "Escribiendo la captura…", "Screenshot wird gespeichert…",
                         )
                     } else {
                         lang.pick(
                             "Capture introuvable.",
                             "Screenshot not found.",
-                            "Captura no encontrada.",
+                            "Captura no encontrada.", "Screenshot nicht gefunden.",
                         )
                     };
                     placeholder(ui, Icon::Camera, msg, None);
@@ -568,7 +573,7 @@ fn selected_step(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>) {
                         lang.pick(
                             "Étape rédigée, sans capture. « Image… » pour en ajouter une.",
                             "Written step, no screenshot. Use “Image…” to add one.",
-                            "Paso redactado, sin captura. Usa «Imagen…» para añadir una.",
+                            "Paso redactado, sin captura. Usa «Imagen…» para añadir una.", "Verfasster Schritt ohne Screenshot. „Bild…“ fügt eines hinzu.",
                         ),
                     )
                 } else if typed.is_some() {
@@ -577,7 +582,7 @@ fn selected_step(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>) {
                         lang.pick(
                             "Étape de saisie clavier : pas de capture associée.",
                             "Keyboard input step: no screenshot.",
-                            "Paso de entrada de teclado: sin captura asociada.",
+                            "Paso de entrada de teclado: sin captura asociada.", "Tastatureingabe-Schritt: kein zugehöriger Screenshot.",
                         ),
                     )
                 } else {
@@ -586,11 +591,12 @@ fn selected_step(app: &mut App, ui: &mut egui::Ui, snap: Option<&Snapshot>) {
                         lang.pick(
                             "Pas de capture pour cette étape.",
                             "No screenshot for this step.",
-                            "No hay captura para este paso.",
+                            "No hay captura para este paso.", "Kein Screenshot für diesen Schritt.",
                         ),
                     )
                 };
                 placeholder(ui, icon, msg, typed);
+            }
             }
         });
 }
@@ -623,7 +629,7 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
     ui.add_enabled_ui(enabled, |ui| {
         widgets::eyebrow(
             ui,
-            lang.pick("Titre de l'étape", "Step title", "Título del paso"),
+            lang.pick("Titre de l'étape", "Step title", "Título del paso", "Schritttitel"),
         );
         let r = ui.add(
             egui::TextEdit::singleline(&mut draft.title)
@@ -640,12 +646,12 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
         ui.horizontal(|ui| {
             let (txt, col) = if row.custom_title().is_some() {
                 (
-                    lang.pick("Titre personnalisé", "Custom title", "Título personalizado"),
+                    lang.pick("Titre personnalisé", "Custom title", "Título personalizado", "Eigener Titel"),
                     p.accent_text,
                 )
             } else {
                 (
-                    lang.pick("Titre automatique", "Automatic title", "Título automático"),
+                    lang.pick("Titre automatique", "Automatic title", "Título automático", "Automatischer Titel"),
                     p.text_faint,
                 )
             };
@@ -655,7 +661,7 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
                     .small_button(lang.pick(
                         "Rétablir l'automatique",
                         "Restore automatic",
-                        "Restablecer automático",
+                        "Restablecer automático", "Automatisch wiederherstellen",
                     ))
                     .clicked()
             {
@@ -669,7 +675,7 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
             lang.pick(
                 "Consigne détaillée",
                 "Instructions",
-                "Instrucciones detalladas",
+                "Instrucciones detalladas", "Ausführliche Anweisung",
             ),
         );
         let r = ui.add(
@@ -677,7 +683,7 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
                 .hint_text(lang.pick(
                     "Expliquez ce qu'il faut faire à cette étape…",
                     "Explain what to do at this step…",
-                    "Explica qué hay que hacer en este paso…",
+                    "Explica qué hay que hacer en este paso…", "Beschreiben Sie, was in diesem Schritt zu tun ist…",
                 ))
                 .desired_rows(4)
                 .desired_width(f32::INFINITY),
@@ -710,7 +716,7 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
                 if widgets::icon_button(
                     ui,
                     Icon::ArrowUp,
-                    lang.pick("Monter (Alt+↑)", "Move up (Alt+Up)", "Subir (Alt+↑)"),
+                    lang.pick("Monter (Alt+↑)", "Move up (Alt+Up)", "Subir (Alt+↑)", "Nach oben (Alt+↑)"),
                 )
                 .clicked()
                 {
@@ -721,7 +727,7 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
                 if widgets::icon_button(
                     ui,
                     Icon::ArrowDown,
-                    lang.pick("Descendre (Alt+↓)", "Move down (Alt+Down)", "Bajar (Alt+↓)"),
+                    lang.pick("Descendre (Alt+↓)", "Move down (Alt+Down)", "Bajar (Alt+↓)", "Nach unten (Alt+↓)"),
                 )
                 .clicked()
                 {
@@ -732,12 +738,12 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
                 ui,
                 Kind::Ghost,
                 Some(Icon::Trash),
-                lang.pick("Supprimer l'étape", "Delete step", "Eliminar paso"),
+                lang.pick("Supprimer l'étape", "Delete step", "Eliminar paso", "Schritt löschen"),
             )
             .on_hover_text(lang.pick(
                 "Retire l'étape du guide (Suppr ; Ctrl+Z pour annuler)",
                 "Removes the step from the guide (Delete; Ctrl+Z to undo)",
-                "Quita el paso de la guía (Supr; Ctrl+Z para deshacer)",
+                "Quita el paso de la guía (Supr; Ctrl+Z para deshacer)", "Entfernt den Schritt aus der Anleitung (Entf; Strg+Z zum Rückgängigmachen)",
             ))
             .clicked()
             {
@@ -746,9 +752,9 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
         });
         ui.horizontal_wrapped(|ui| {
             let label = if row.screenshot.is_some() {
-                lang.pick("Remplacer la capture…", "Replace screenshot…", "Reemplazar captura…")
+                lang.pick("Remplacer la capture…", "Replace screenshot…", "Reemplazar captura…", "Screenshot ersetzen…")
             } else {
-                lang.pick("Ajouter une capture…", "Add screenshot…", "Añadir captura…")
+                lang.pick("Ajouter une capture…", "Add screenshot…", "Añadir captura…", "Screenshot hinzufügen…")
             };
             if widgets::button(ui, Kind::Secondary, Some(Icon::Image), label).clicked() {
                 act = 4;
@@ -758,12 +764,12 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
                     ui,
                     Kind::Ghost,
                     Some(Icon::Minus),
-                    lang.pick("Retirer la capture", "Remove screenshot", "Quitar captura"),
+                    lang.pick("Retirer la capture", "Remove screenshot", "Quitar captura", "Screenshot entfernen"),
                 )
                 .on_hover_text(lang.pick(
                     "Garde l'étape et son texte ; seule l'image est retirée du guide.",
                     "Keeps the step and its text; only the image leaves the guide.",
-                    "Conserva el paso y su texto; solo se quita la imagen de la guía.",
+                    "Conserva el paso y su texto; solo se quita la imagen de la guía.", "Behält den Schritt und seinen Text; nur das Bild wird aus der Anleitung entfernt.",
                 ))
                 .clicked()
             {
@@ -777,18 +783,59 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
                     ui,
                     Kind::Ghost,
                     Some(Icon::Keyboard),
-                    lang.pick("Masquer le texte saisi", "Redact typed text", "Ocultar el texto escrito"),
+                    lang.pick("Masquer le texte saisi", "Redact typed text", "Ocultar el texto escrito", "Eingegebenen Text schwärzen"),
                 )
                 .on_hover_text(lang.pick(
                     "Remplace le texte tapé (mot de passe…) par •••, dans le guide et l'export.",
                     "Replaces the typed text (a password…) with •••, in the guide and the export.",
-                    "Reemplaza el texto escrito (una contraseña…) por •••, en la guía y en la exportación.",
+                    "Reemplaza el texto escrito (una contraseña…) por •••, en la guía y en la exportación.", "Ersetzt den eingegebenen Text (z. B. ein Passwort) durch •••, in der Anleitung und im Export.",
                 ))
                 .clicked()
             {
                 act = 6;
             }
         });
+        if row.screenshot.is_some() {
+            ui.horizontal_wrapped(|ui| {
+                if widgets::button(
+                    ui,
+                    Kind::Secondary,
+                    Some(Icon::Crop),
+                    lang.pick("Modifier l'image…", "Edit image…", "Editar la imagen…", "Bild bearbeiten…"),
+                )
+                .on_hover_text(lang.pick(
+                    "Recadrer la capture ou y ajouter des flèches, rectangles, traits, flou ou texte, sans la remplacer.",
+                    "Crop the screenshot or add arrows, rectangles, freehand marks, blur or text to it, without replacing it.",
+                    "Recortar la captura o añadirle flechas, rectángulos, trazos a mano, desenfoque o texto, sin remplazarla.",
+                    "Den Screenshot zuschneiden oder mit Pfeilen, Rahmen, Freihandlinien, Unschärfe oder Text versehen, ohne ihn zu ersetzen.",
+                ))
+                .clicked()
+                {
+                    act = 7;
+                }
+                if row.edit.is_some()
+                    && widgets::button(
+                        ui,
+                        Kind::Ghost,
+                        Some(Icon::Minus),
+                        lang.pick(
+                            "Retirer la modification",
+                            "Remove edit",
+                            "Quitar la edición", "Bearbeitung entfernen",
+                        ),
+                    )
+                    .on_hover_text(lang.pick(
+                        "Revient à la capture d'origine (recadrage et marquages retirés).",
+                        "Restores the original screenshot (crop and markings removed).",
+                        "Restaura la captura original (se quitan el recorte y las marcas).",
+                        "Stellt den ursprünglichen Screenshot wieder her (Zuschnitt und Markierungen werden entfernt).",
+                    ))
+                    .clicked()
+                {
+                    act = 8;
+                }
+            });
+        }
     });
     let id = row.id;
     match act {
@@ -810,6 +857,10 @@ fn properties(app: &mut App, ui: &mut egui::Ui, row: &StepRow) {
         }
         6 => {
             app.edit(|d| d.redact_text(id));
+        }
+        7 => app.start_image_edit(id),
+        8 => {
+            app.edit(|d| d.remove_image_edit(id));
         }
         _ => {}
     }
@@ -845,7 +896,7 @@ fn multi_properties(app: &mut App, ui: &mut egui::Ui) {
                 lang.pick(
                     "étapes sélectionnées",
                     "steps selected",
-                    "pasos seleccionados"
+                    "pasos seleccionados", "ausgewählte Schritte"
                 )
             ))
             .size(16.0)
@@ -858,7 +909,7 @@ fn multi_properties(app: &mut App, ui: &mut egui::Ui) {
         egui::Label::new(
             RichText::new(format!(
                 "{} {}",
-                lang.pick("Étapes", "Steps", "Pasos"),
+                lang.pick("Étapes", "Steps", "Pasos", "Schritte"),
                 numbers.join(", ")
             ))
             .size(theme::SIZE_SMALL)
@@ -874,7 +925,7 @@ fn multi_properties(app: &mut App, ui: &mut egui::Ui) {
                 if widgets::icon_button(
                     ui,
                     Icon::ArrowUp,
-                    lang.pick("Monter (Alt+↑)", "Move up (Alt+Up)", "Subir (Alt+↑)"),
+                    lang.pick("Monter (Alt+↑)", "Move up (Alt+Up)", "Subir (Alt+↑)", "Nach oben (Alt+↑)"),
                 )
                 .clicked()
                 {
@@ -885,7 +936,7 @@ fn multi_properties(app: &mut App, ui: &mut egui::Ui) {
                 if widgets::icon_button(
                     ui,
                     Icon::ArrowDown,
-                    lang.pick("Descendre (Alt+↓)", "Move down (Alt+Down)", "Bajar (Alt+↓)"),
+                    lang.pick("Descendre (Alt+↓)", "Move down (Alt+Down)", "Bajar (Alt+↓)", "Nach unten (Alt+↓)"),
                 )
                 .clicked()
                 {
@@ -894,14 +945,14 @@ fn multi_properties(app: &mut App, ui: &mut egui::Ui) {
             });
             let label = format!(
                 "{} {n} {}",
-                lang.pick("Supprimer les", "Delete", "Eliminar los"),
-                lang.pick("étapes", "steps", "pasos")
+                lang.pick("Supprimer les", "Delete", "Eliminar los", "Löschen"),
+                lang.pick("étapes", "steps", "pasos", "Schritte")
             );
             if widgets::button(ui, Kind::Ghost, Some(Icon::Trash), &label)
                 .on_hover_text(lang.pick(
                     "Suppr ; Ctrl+Z pour annuler",
                     "Delete key; Ctrl+Z to undo",
-                    "Supr; Ctrl+Z para deshacer",
+                    "Supr; Ctrl+Z para deshacer", "Entf; Strg+Z zum Rückgängigmachen",
                 ))
                 .clicked()
             {
@@ -915,7 +966,7 @@ fn multi_properties(app: &mut App, ui: &mut egui::Ui) {
             RichText::new(lang.pick(
                 "Glissez une des étapes sélectionnées pour les déplacer ensemble. Ctrl+clic ajoute ou retire une étape, Maj+clic sélectionne une plage, Ctrl+A tout, Échap revient à une seule étape.",
                 "Drag one of the selected steps to move them together. Ctrl+click adds or removes a step, Shift+click selects a range, Ctrl+A all, Esc goes back to one step.",
-                "Arrastra uno de los pasos seleccionados para moverlos juntos. Ctrl+clic añade o quita un paso, Mayús+clic selecciona un rango, Ctrl+A todos, Esc vuelve a un solo paso.",
+                "Arrastra uno de los pasos seleccionados para moverlos juntos. Ctrl+clic añade o quita un paso, Mayús+clic selecciona un rango, Ctrl+A todos, Esc vuelve a un solo paso.", "Ziehen Sie einen der ausgewählten Schritte, um sie gemeinsam zu verschieben. Strg+Klick fügt einen Schritt hinzu oder entfernt ihn, Umschalt+Klick wählt einen Bereich, Strg+A alle, Esc kehrt zu einem einzelnen Schritt zurück.",
             ))
             .size(theme::SIZE_SMALL)
             .color(p.text_faint),
@@ -926,7 +977,7 @@ fn multi_properties(app: &mut App, ui: &mut egui::Ui) {
         ui,
         Kind::Secondary,
         None,
-        lang.pick("Une seule étape", "Single step", "Un solo paso"),
+        lang.pick("Une seule étape", "Single step", "Un solo paso", "Ein einzelner Schritt"),
     )
     .clicked()
     {
@@ -951,7 +1002,7 @@ fn empty_state(app: &App, ui: &mut egui::Ui) {
             lang.pick(
                 "En attente du premier clic… Chaque clic dans une autre fenêtre ajoute une étape ici.",
                 "Waiting for the first click… Each click in another window adds a step here.",
-                "Esperando el primer clic… Cada clic en otra ventana añade un paso aquí.",
+                "Esperando el primer clic… Cada clic en otra ventana añade un paso aquí.", "Warten auf den ersten Klick… Jeder Klick in einem anderen Fenster fügt hier einen Schritt hinzu.",
             ),
             None,
         );
@@ -962,7 +1013,7 @@ fn empty_state(app: &App, ui: &mut egui::Ui) {
             lang.pick(
                 "Ce guide est vide. Importez des étapes d'un enregistrement, ajoutez une image ou une étape rédigée.",
                 "This guide is empty. Import steps from a recording, add an image or a written step.",
-                "Esta guía está vacía. Importa pasos de una grabación, añade una imagen o un paso redactado.",
+                "Esta guía está vacía. Importa pasos de una grabación, añade una imagen o un paso redactado.", "Diese Anleitung ist leer. Importieren Sie Schritte aus einer Aufnahme, fügen Sie ein Bild oder einen verfassten Schritt hinzu.",
             ),
             None,
         );
@@ -1000,7 +1051,7 @@ fn metadata(ui: &mut egui::Ui, row: &StepRow, lang: Lang, grid: Option<usize>) {
     let mut items: Vec<(Icon, &str, String)> = Vec::new();
     items.push((
         Icon::Clock,
-        lang.pick("Heure", "Time", "Hora"),
+        lang.pick("Heure", "Time", "Hora", "Uhrzeit"),
         steps::human_date(row.timestamp_ms, lang),
     ));
     if !row.is_manual() {
@@ -1010,30 +1061,30 @@ fn metadata(ui: &mut egui::Ui, row: &StepRow, lang: Lang, grid: Option<usize>) {
                 lang.pick(
                     "Dans son enregistrement",
                     "In its recording",
-                    "En su grabación",
+                    "En su grabación", "In seiner Aufnahme",
                 )
             } else {
-                lang.pick("Depuis le début", "Since start", "Desde el inicio")
+                lang.pick("Depuis le début", "Since start", "Desde el inicio", "Seit Beginn")
             },
             steps::offset(row.elapsed_ms, lang),
         ));
     }
     if row.is_manual() {
-        items[0].1 = lang.pick("Créée le", "Created", "Creada el");
+        items[0].1 = lang.pick("Créée le", "Created", "Creada el", "Erstellt am");
         items.push((
             Icon::Pencil,
-            lang.pick("Type", "Kind", "Tipo"),
+            lang.pick("Type", "Kind", "Tipo", "Art"),
             lang.pick(
                 "Étape rédigée dans l'éditeur",
                 "Step written in the editor",
-                "Paso redactado en el editor",
+                "Paso redactado en el editor", "Im Editor verfasster Schritt",
             )
             .into(),
         ));
         if let Some(name) = &row.screenshot {
             items.push((
                 Icon::Camera,
-                lang.pick("Capture", "Screenshot", "Captura"),
+                lang.pick("Capture", "Screenshot", "Captura", "Screenshot"),
                 short_asset(name),
             ));
         }
@@ -1049,48 +1100,48 @@ fn metadata(ui: &mut egui::Ui, row: &StepRow, lang: Lang, grid: Option<usize>) {
         } => {
             items.push((
                 Icon::Mouse,
-                lang.pick("Action", "Action", "Acción"),
-                lang.pick("Clic", "Click", "Clic").into(),
+                lang.pick("Action", "Action", "Acción", "Aktion"),
+                lang.pick("Clic", "Click", "Clic", "Klick").into(),
             ));
             items.push((
                 Icon::Mouse,
-                lang.pick("Bouton", "Button", "Botón"),
+                lang.pick("Bouton", "Button", "Botón", "Maustaste"),
                 button.label(lang),
             ));
             let pos = match (x.zip(*y), rel_x.zip(*rel_y)) {
                 (Some((x, y)), Some((rx, ry))) => format!(
                     "{x}, {y} {}\n{rx}, {ry} {}",
-                    lang.pick("à l'écran", "on screen", "en pantalla"),
-                    lang.pick("dans la fenêtre", "in the window", "en la ventana"),
+                    lang.pick("à l'écran", "on screen", "en pantalla", "auf dem Bildschirm"),
+                    lang.pick("dans la fenêtre", "in the window", "en la ventana", "im Fenster"),
                 ),
                 (Some((x, y)), None) => format!(
                     "{x}, {y} {}",
-                    lang.pick("à l'écran", "on screen", "en pantalla")
+                    lang.pick("à l'écran", "on screen", "en pantalla", "auf dem Bildschirm")
                 ),
                 _ => lang
                     .pick(
                         "non disponible (Wayland)",
                         "not available (Wayland)",
-                        "no disponible (Wayland)",
+                        "no disponible (Wayland)", "nicht verfügbar (Wayland)",
                     )
                     .into(),
             };
             items.push((
                 Icon::Mouse,
-                lang.pick("Position", "Position", "Posición"),
+                lang.pick("Position", "Position", "Posición", "Position"),
                 pos,
             ));
         }
         Action::Text { content } => {
             items.push((
                 Icon::Keyboard,
-                lang.pick("Action", "Action", "Acción"),
-                lang.pick("Saisie au clavier", "Typing", "Entrada de teclado")
+                lang.pick("Action", "Action", "Acción", "Aktion"),
+                lang.pick("Saisie au clavier", "Typing", "Entrada de teclado", "Tastatureingabe")
                     .into(),
             ));
             items.push((
                 Icon::Keyboard,
-                lang.pick("Texte saisi", "Typed text", "Texto escrito"),
+                lang.pick("Texte saisi", "Typed text", "Texto escrito", "Eingegebener Text"),
                 steps::shown_text(content),
             ));
         }
@@ -1103,17 +1154,17 @@ fn metadata(ui: &mut egui::Ui, row: &StepRow, lang: Lang, grid: Option<usize>) {
         .filter(|a| !a.is_empty());
     items.push((
         Icon::Window,
-        lang.pick("Fenêtre", "Window", "Ventana"),
+        lang.pick("Fenêtre", "Window", "Ventana", "Fenster"),
         match (window, title) {
             (_, Some(t)) => t.to_owned(),
             (Some(_), None) => lang
-                .pick("(sans titre)", "(untitled)", "(sin título)")
+                .pick("(sans titre)", "(untitled)", "(sin título)", "(ohne Titel)")
                 .into(),
             (None, None) => lang
                 .pick(
                     "inconnue (non exposée sous Wayland)",
                     "unknown (not exposed under Wayland)",
-                    "desconocida (no expuesta en Wayland)",
+                    "desconocida (no expuesta en Wayland)", "unbekannt (unter Wayland nicht verfügbar)",
                 )
                 .into(),
         },
@@ -1127,25 +1178,25 @@ fn metadata(ui: &mut egui::Ui, row: &StepRow, lang: Lang, grid: Option<usize>) {
         };
         items.push((
             Icon::Window,
-            lang.pick("Application", "Application", "Aplicación"),
+            lang.pick("Application", "Application", "Aplicación", "Anwendung"),
             value,
         ));
     }
     if let Some(w) = window.filter(|w| w.width > 0 && w.height > 0) {
         items.push((
             Icon::Window,
-            lang.pick("Géométrie", "Geometry", "Geometría"),
+            lang.pick("Géométrie", "Geometry", "Geometría", "Geometrie"),
             format!("{} × {} @ {}, {}", w.width, w.height, w.x, w.y),
         ));
     }
     if let Some(src) = &row.source {
         items.push((
             Icon::Report,
-            lang.pick("Source", "Source", "Origen"),
+            lang.pick("Source", "Source", "Origen", "Quelle"),
             format!(
                 "{} · {} {}",
                 src.source_label,
-                lang.pick("étape", "step", "paso"),
+                lang.pick("étape", "step", "paso", "Schritt"),
                 src.original_index
             ),
         ));
@@ -1153,7 +1204,7 @@ fn metadata(ui: &mut egui::Ui, row: &StepRow, lang: Lang, grid: Option<usize>) {
     if let Some(name) = &row.screenshot {
         items.push((
             Icon::Camera,
-            lang.pick("Capture", "Screenshot", "Captura"),
+            lang.pick("Capture", "Screenshot", "Captura", "Screenshot"),
             short_asset(name),
         ));
     }

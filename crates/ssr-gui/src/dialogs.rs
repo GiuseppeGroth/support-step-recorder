@@ -60,22 +60,22 @@ pub fn unsaved_changes(app: &mut App, ctx: &egui::Context) {
         Intent::NewRecording => lang.pick(
             "Un nouvel enregistrement fermera ce guide.",
             "A new recording will close this guide.",
-            "Una nueva grabación cerrará esta guía.",
+            "Una nueva grabación cerrará esta guía.", "Eine neue Aufnahme schließt diese Anleitung.",
         ),
         Intent::OpenProject | Intent::OpenRecording | Intent::Recover(_) => lang.pick(
             "Ouvrir un autre guide fermera celui-ci.",
             "Opening another guide will close this one.",
-            "Abrir otra guía cerrará esta.",
+            "Abrir otra guía cerrará esta.", "Eine andere Anleitung zu öffnen schließt diese.",
         ),
         Intent::CloseGuide => lang.pick(
             "Ce guide va être fermé.",
             "This guide will be closed.",
-            "Esta guía se va a cerrar.",
+            "Esta guía se va a cerrar.", "Diese Anleitung wird geschlossen.",
         ),
         Intent::Quit => lang.pick(
             "L'application va se fermer.",
             "The application is about to close.",
-            "La aplicación se va a cerrar.",
+            "La aplicación se va a cerrar.", "Die Anwendung wird jetzt geschlossen.",
         ),
     };
     let message = format!(
@@ -83,7 +83,7 @@ pub fn unsaved_changes(app: &mut App, ctx: &egui::Context) {
         lang.pick(
             "Ses modifications ne sont pas enregistrées dans un projet (un export ZIP ne suffit pas pour reprendre l'édition).",
             "Its changes are not saved to a project (an exported ZIP is not enough to keep editing).",
-            "Sus cambios no están guardados en un proyecto (un ZIP exportado no basta para seguir editando).",
+            "Sus cambios no están guardados en un proyecto (un ZIP exportado no basta para seguir editando).", "Seine Änderungen sind nicht in einem Projekt gespeichert (ein exportiertes ZIP reicht nicht aus, um die Bearbeitung fortzusetzen).",
         )
     );
     #[derive(PartialEq)]
@@ -101,7 +101,7 @@ pub fn unsaved_changes(app: &mut App, ctx: &egui::Context) {
         lang.pick(
             "Enregistrer les modifications ?",
             "Save changes?",
-            "¿Guardar los cambios?",
+            "¿Guardar los cambios?", "Änderungen speichern?",
         ),
         &message,
         |ui| {
@@ -112,7 +112,7 @@ pub fn unsaved_changes(app: &mut App, ctx: &egui::Context) {
                 lang.pick(
                     "Enregistrer le projet…",
                     "Save project…",
-                    "Guardar proyecto…",
+                    "Guardar proyecto…", "Projekt speichern…",
                 ),
             )
             .clicked()
@@ -123,7 +123,7 @@ pub fn unsaved_changes(app: &mut App, ctx: &egui::Context) {
                 ui,
                 Kind::Secondary,
                 Some(Icon::Trash),
-                lang.pick("Ne pas enregistrer", "Don't save", "No guardar"),
+                lang.pick("Ne pas enregistrer", "Don't save", "No guardar", "Nicht speichern"),
             )
             .clicked()
             {
@@ -133,7 +133,7 @@ pub fn unsaved_changes(app: &mut App, ctx: &egui::Context) {
                 ui,
                 Kind::Ghost,
                 None,
-                lang.pick("Annuler", "Cancel", "Cancelar"),
+                lang.pick("Annuler", "Cancel", "Cancelar", "Abbrechen"),
             )
             .clicked()
             {
@@ -168,11 +168,11 @@ pub fn privacy(app: &mut App, ctx: &egui::Context) {
         "privacy",
         Icon::Keyboard,
         p.warning,
-        lang.pick("Avant d'enregistrer", "Before recording", "Antes de grabar"),
+        lang.pick("Avant d'enregistrer", "Before recording", "Antes de grabar", "Vor der Aufnahme"),
         lang.pick(
             "L'enregistreur capture une image de la fenêtre à chaque clic et le texte que vous tapez entre deux clics — y compris un mot de passe tapé par erreur. Rien ne quitte cet ordinateur. Après l'arrêt, relisez les étapes : vous pouvez masquer un texte saisi, retirer une capture ou supprimer une étape avant d'exporter. Sur un poste géré, vérifiez que la capture clavier est autorisée.",
             "The recorder takes a picture of the window at each click and keeps the text you type between clicks — including a password typed by mistake. Nothing leaves this computer. After stopping, review the steps: you can redact typed text, remove a screenshot or delete a step before exporting. On a managed workstation, check that keyboard capture is allowed.",
-            "El grabador captura una imagen de la ventana en cada clic y el texto que escribes entre clics, incluida una contraseña escrita por error. Nada sale de este equipo. Al detener la grabación, revisa los pasos: puedes ocultar un texto introducido, quitar una captura o eliminar un paso antes de exportar. En un equipo administrado, comprueba que se permite la captura del teclado.",
+            "El grabador captura una imagen de la ventana en cada clic y el texto que escribes entre clics, incluida una contraseña escrita por error. Nada sale de este equipo. Al detener la grabación, revisa los pasos: puedes ocultar un texto introducido, quitar una captura o eliminar un paso antes de exportar. En un equipo administrado, comprueba que se permite la captura del teclado.", "Der Recorder nimmt bei jedem Klick ein Bild des Fensters auf und speichert den Text, den Sie zwischen zwei Klicks eingeben – auch ein versehentlich eingegebenes Passwort. Nichts verlässt diesen Computer. Prüfen Sie nach dem Beenden die Schritte: Sie können eingegebenen Text schwärzen, einen Screenshot entfernen oder einen Schritt löschen, bevor Sie exportieren. Prüfen Sie auf einem verwalteten Arbeitsplatz, ob die Tastaturerfassung erlaubt ist.",
         ),
         |ui| {
             if widgets::button(
@@ -182,14 +182,14 @@ pub fn privacy(app: &mut App, ctx: &egui::Context) {
                 lang.pick(
                     "J'ai compris, enregistrer",
                     "I understand, record",
-                    "Entendido, grabar",
+                    "Entendido, grabar", "Verstanden, aufnehmen",
                 ),
             )
             .clicked()
             {
                 choice = 1;
             }
-            if widgets::button(ui, Kind::Ghost, None, lang.pick("Annuler", "Cancel", "Cancelar")).clicked()
+            if widgets::button(ui, Kind::Ghost, None, lang.pick("Annuler", "Cancel", "Cancelar", "Abbrechen")).clicked()
                 || ui.input(|i| i.key_pressed(egui::Key::Escape))
             {
                 choice = 2;
@@ -198,7 +198,7 @@ pub fn privacy(app: &mut App, ctx: &egui::Context) {
     );
     match choice {
         1 => app.accept_privacy(),
-        2 => app.privacy_prompt = false,
+        2 => app.cancel_privacy(),
         _ => {}
     }
 }
@@ -219,14 +219,14 @@ pub fn guide_info(app: &mut App, ctx: &egui::Context) {
                 RichText::new(lang.pick(
                     "Détails du guide",
                     "Guide details",
-                    "Detalles de la guía",
+                    "Detalles de la guía", "Anleitungsdetails",
                 ))
                 .size(18.0)
                 .strong()
                 .color(p.text),
             );
             ui.add_space(8.0);
-            widgets::eyebrow(ui, lang.pick("Titre", "Title", "Título"));
+            widgets::eyebrow(ui, lang.pick("Titre", "Title", "Título", "Titel"));
             ui.add(egui::TextEdit::singleline(&mut title).desired_width(f32::INFINITY));
             ui.add_space(6.0);
             widgets::eyebrow(
@@ -234,7 +234,7 @@ pub fn guide_info(app: &mut App, ctx: &egui::Context) {
                 lang.pick(
                     "Introduction (facultative)",
                     "Introduction (optional)",
-                    "Introducción (opcional)",
+                    "Introducción (opcional)", "Einleitung (optional)",
                 ),
             );
             ui.add(
@@ -248,7 +248,7 @@ pub fn guide_info(app: &mut App, ctx: &egui::Context) {
                     ui,
                     Kind::Primary,
                     Some(Icon::Check),
-                    lang.pick("Valider", "Apply", "Aplicar"),
+                    lang.pick("Valider", "Apply", "Aplicar", "Übernehmen"),
                 )
                 .clicked()
                 {
@@ -258,7 +258,7 @@ pub fn guide_info(app: &mut App, ctx: &egui::Context) {
                     ui,
                     Kind::Ghost,
                     None,
-                    lang.pick("Annuler", "Cancel", "Cancelar"),
+                    lang.pick("Annuler", "Cancel", "Cancelar", "Abbrechen"),
                 )
                 .clicked()
                     || ui.input(|i| i.key_pressed(egui::Key::Escape))
@@ -304,12 +304,12 @@ pub fn image_choice(app: &mut App, ctx: &egui::Context) {
         lang.pick(
             "Utiliser cette image pour…",
             "Use this image for…",
-            "Usar esta imagen para…",
+            "Usar esta imagen para…", "Dieses Bild verwenden für…",
         ),
         lang.pick(
             "Le fichier d'origine n'est pas modifié : une copie est ajoutée au guide.",
             "The original file is not modified: a copy is added to the guide.",
-            "El archivo original no se modifica: se añade una copia a la guía.",
+            "El archivo original no se modifica: se añade una copia a la guía.", "Die Originaldatei wird nicht verändert: eine Kopie wird der Anleitung hinzugefügt.",
         ),
         |ui| {
             let replace = if has_shot {
@@ -318,7 +318,7 @@ pub fn image_choice(app: &mut App, ctx: &egui::Context) {
                     lang.pick(
                         "Remplacer la capture de l'étape",
                         "Replace the screenshot of step",
-                        "Reemplazar la captura del paso"
+                        "Reemplazar la captura del paso", "Screenshot von Schritt ersetzen"
                     )
                 )
             } else {
@@ -327,7 +327,7 @@ pub fn image_choice(app: &mut App, ctx: &egui::Context) {
                     lang.pick(
                         "L'ajouter à l'étape",
                         "Attach it to step",
-                        "Añadirla al paso",
+                        "Añadirla al paso", "Zu Schritt hinzufügen",
                     )
                 )
             };
@@ -343,7 +343,7 @@ pub fn image_choice(app: &mut App, ctx: &egui::Context) {
                     lang.pick(
                         "Nouvelle étape après l'étape",
                         "New step after step",
-                        "Nuevo paso después del paso",
+                        "Nuevo paso después del paso", "Neuer Schritt nach Schritt",
                     )
                 ),
             )
@@ -355,7 +355,7 @@ pub fn image_choice(app: &mut App, ctx: &egui::Context) {
                 ui,
                 Kind::Ghost,
                 None,
-                lang.pick("Annuler", "Cancel", "Cancelar"),
+                lang.pick("Annuler", "Cancel", "Cancelar", "Abbrechen"),
             )
             .clicked()
                 || ui.input(|i| i.key_pressed(egui::Key::Escape))
@@ -371,7 +371,7 @@ pub fn image_choice(app: &mut App, ctx: &egui::Context) {
         }
         2 => {
             app.pending_image = None;
-            let title = app.t("Nouvelle étape", "New step", "Nuevo paso");
+            let title = app.t("Nouvelle étape", "New step", "Nuevo paso", "Neuer Schritt");
             if let Some(id) = app.edit(|d| {
                 let pos = d
                     .position(pending.target)
@@ -424,7 +424,7 @@ pub fn notice(app: &mut App, ctx: &egui::Context) {
 
 /// A save, export, open or import running in the background.
 pub fn job_progress(app: &App, ctx: &egui::Context, activity: Option<&str>) {
-    let Some((fr, en, es)) = app.job_title() else {
+    let Some((fr, en, es, de)) = app.job_title() else {
         return;
     };
     let lang = app.lang;
@@ -436,7 +436,7 @@ pub fn job_progress(app: &App, ctx: &egui::Context, activity: Option<&str>) {
             ui.horizontal(|ui| {
                 ui.add(egui::Spinner::new().size(22.0).color(p.accent));
                 ui.label(
-                    RichText::new(lang.pick(fr, en, es))
+                    RichText::new(lang.pick(fr, en, es, de))
                         .size(18.0)
                         .strong()
                         .color(p.text),
@@ -447,7 +447,7 @@ pub fn job_progress(app: &App, ctx: &egui::Context, activity: Option<&str>) {
                 RichText::new(activity.unwrap_or(lang.pick(
                     "Préparation…",
                     "Preparing…",
-                    "Preparando…",
+                    "Preparando…", "Wird vorbereitet…",
                 )))
                 .color(p.text_muted),
             );
@@ -501,9 +501,9 @@ pub fn enlarged(app: &mut App, ctx: &egui::Context) {
                     ui,
                     Kind::Secondary,
                     None,
-                    lang.pick("Fermer", "Close", "Cerrar"),
+                    lang.pick("Fermer", "Close", "Cerrar", "Schließen"),
                 )
-                .on_hover_text(lang.pick("Échap", "Esc", "Esc"))
+                .on_hover_text(lang.pick("Échap", "Esc", "Esc", "Esc"))
                 .clicked()
                 {
                     close = true;
@@ -512,7 +512,7 @@ pub fn enlarged(app: &mut App, ctx: &egui::Context) {
                     ui.label(
                         RichText::new(format!(
                             "{} {} · {}",
-                            lang.pick("Étape", "Step", "Paso"),
+                            lang.pick("Étape", "Step", "Paso", "Schritt"),
                             row.index,
                             row.description(lang)
                         ))

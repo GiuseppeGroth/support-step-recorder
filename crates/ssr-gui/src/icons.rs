@@ -53,6 +53,20 @@ pub enum Icon {
     Pencil,
     /// Import into the guide.
     Import,
+    /// Two vertical bars: pause recording.
+    Pause,
+    /// Opposite corner brackets: crop a screenshot.
+    Crop,
+    /// A diagonal arrow: the annotation tool.
+    Arrow,
+    /// A plain outlined square: the rectangle annotation tool.
+    Rect,
+    /// A wavy line: the free-hand annotation tool.
+    Pen,
+    /// A small checkerboard: the pixelate annotation tool.
+    Pixelate,
+    /// The letter "A": the text annotation tool.
+    TextTool,
 }
 
 impl Icon {
@@ -363,6 +377,67 @@ impl Icon {
                     stroke,
                 ));
                 line(at(-0.40, 0.20), at(0.40, 0.20));
+            }
+            Icon::Pause => {
+                for dx in [-0.18, 0.18] {
+                    let bar =
+                        Rect::from_center_size(at(dx, 0.0), Vec2::new(s * 0.17, s * 0.68));
+                    painter.rect_filled(bar, s * 0.03, color);
+                }
+            }
+            Icon::Crop => {
+                let arm = s * 0.26;
+                for (cx, cy, dx, dy) in [
+                    (-0.36, -0.36, 1.0, 1.0),
+                    (0.36, -0.36, -1.0, 1.0),
+                    (-0.36, 0.36, 1.0, -1.0),
+                    (0.36, 0.36, -1.0, -1.0),
+                ] {
+                    let corner = at(cx, cy);
+                    painter.add(Shape::line(
+                        vec![
+                            corner + vec2(arm * dx, 0.0),
+                            corner,
+                            corner + vec2(0.0, arm * dy),
+                        ],
+                        stroke,
+                    ));
+                }
+            }
+            Icon::Arrow => {
+                line(at(-0.34, 0.34), at(0.30, -0.30));
+                painter.add(Shape::line(
+                    vec![at(0.02, -0.30), at(0.30, -0.30), at(0.30, -0.02)],
+                    stroke,
+                ));
+            }
+            Icon::Rect => {
+                frame(at(-0.36, -0.30), at(0.36, 0.30), s * 0.04);
+            }
+            Icon::Pen => {
+                painter.add(Shape::line(
+                    vec![
+                        at(-0.38, 0.30),
+                        at(-0.18, -0.10),
+                        at(0.08, 0.18),
+                        at(0.38, -0.32),
+                    ],
+                    stroke,
+                ));
+            }
+            Icon::Pixelate => {
+                let cell = s * 0.28;
+                for (dx, dy) in [(-0.33, -0.33), (0.08, -0.33), (-0.33, 0.08), (0.08, 0.08)] {
+                    let r = Rect::from_min_size(at(dx, dy), Vec2::splat(cell));
+                    painter.rect_filled(r, 0.0, color);
+                }
+            }
+            Icon::TextTool => {
+                painter.add(Shape::line(
+                    vec![at(-0.30, 0.34), at(0.0, -0.34), at(0.30, 0.34)],
+                    stroke,
+                ));
+                line(at(-0.14, 0.10), at(0.14, 0.10));
             }
         }
     }

@@ -176,19 +176,19 @@ pub fn render_guide_html(view: &GuideView<'_>, lang: Lang) -> String {
         lang.pick(
             "étape(s) — enregistré le",
             "step(s) — recorded on",
-            "paso(s) — grabado el",
+            "paso(s) — grabado el", "Schritt(e) — aufgenommen am",
         )
     } else {
         lang.pick(
             "étape(s) — guide créé le",
             "step(s) — guide created on",
-            "paso(s) — guía creada el",
+            "paso(s) — guía creada el", "Schritt(e) — Anleitung erstellt am",
         )
     };
-    let t_replay = lang.pick("Mode relecture", "Replay mode", "Modo de reproducción");
-    let t_prev = lang.pick("Précédent", "Previous", "Anterior");
-    let t_next = lang.pick("Suivant", "Next", "Siguiente");
-    let t_step = lang.pick("Étape", "Step", "Paso");
+    let t_replay = lang.pick("Mode relecture", "Replay mode", "Modo de reproducción", "Wiedergabemodus");
+    let t_prev = lang.pick("Précédent", "Previous", "Anterior", "Zurück");
+    let t_next = lang.pick("Suivant", "Next", "Siguiente", "Weiter");
+    let t_step = lang.pick("Étape", "Step", "Paso", "Schritt");
 
     format!(
         r#"<!DOCTYPE html>
@@ -351,7 +351,7 @@ fn render_step(step: &Step, number: usize, lang: Lang, show_elapsed: bool) -> St
                 lang.pick(
                     "Capture de l'étape",
                     "Screenshot of step",
-                    "Captura del paso"
+                    "Captura del paso", "Screenshot von Schritt"
                 ),
                 number
             )

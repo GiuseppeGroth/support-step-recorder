@@ -109,6 +109,7 @@ impl SaveError {
                 Lang::Fr => format!("Image introuvable dans l'espace de travail : {a}. Retirez la capture de l'étape concernée puis réessayez."),
                 Lang::En => format!("Image missing from the workspace: {a}. Remove the screenshot from that step and try again."),
                 Lang::Es => format!("Imagen no encontrada en el espacio de trabajo: {a}. Quite la captura del paso correspondiente e inténtelo de nuevo."),
+                Lang::De => format!("Bild im Arbeitsbereich nicht gefunden: {a}. Entfernen Sie den Screenshot des betroffenen Schritts und versuchen Sie es erneut."),
             },
         }
     }
@@ -140,12 +141,39 @@ pub(crate) fn numbered(steps: &[Step]) -> Vec<Step> {
         .collect()
 }
 
-/// The distinct images the steps reference, all checked to be present.
+/// The distinct images the steps reference, all checked to be present. Used
+/// for *export*: only what is actually shown, the already-baked screenshot —
+/// never an edited step's original, which can hold exactly what a crop was
+/// meant to hide.
 pub(crate) fn referenced_assets(
     steps: &[Step],
     store: &AssetStore,
 ) -> Result<Vec<String>, SaveError> {
-    let refs: BTreeSet<String> = steps.iter().filter_map(|s| s.screenshot.clone()).collect();
+    collect_assets(steps.iter().filter_map(|s| s.screenshot.clone()), store)
+}
+
+/// Like [`referenced_assets`], but also keeps each edited step's original
+/// image (`edit.source`), so a saved *project* stays re-editable (crop and
+/// arrows can be redone from the untouched original). Never use this for an
+/// export.
+pub(crate) fn referenced_assets_with_edit_sources(
+    steps: &[Step],
+    store: &AssetStore,
+) -> Result<Vec<String>, SaveError> {
+    let iter = steps.iter().flat_map(|s| {
+        s.screenshot
+            .clone()
+            .into_iter()
+            .chain(s.edit.as_ref().map(|e| e.source.clone()))
+    });
+    collect_assets(iter, store)
+}
+
+fn collect_assets(
+    iter: impl Iterator<Item = String>,
+    store: &AssetStore,
+) -> Result<Vec<String>, SaveError> {
+    let refs: BTreeSet<String> = iter.collect();
     for r in &refs {
         if !store.contains(r) {
             return Err(SaveError::MissingAsset(r.clone()));
@@ -214,7 +242,7 @@ fn write_atomically_with(
 /// Save the guide as an editable project at `path`.
 pub fn save_project(guide: &GuideSnapshot, path: &Path) -> Result<(), SaveError> {
     let steps = numbered(&guide.steps);
-    let assets = referenced_assets(&steps, &guide.assets)?;
+    let assets = referenced_assets_with_edit_sources(&steps, &guide.assets)?;
     let mut meta = guide.metadata.clone();
     meta.schema_version = SCHEMA_VERSION;
     meta.modified_at = now_rfc3339();
@@ -276,6 +304,22 @@ pub fn open_project(
             let id = uuid::Uuid::new_v4();
             seen.insert(id);
             step.id = Some(id);
+        }
+        if let Some(source) = step.edit.as_ref().map(|e| e.source.clone()) {
+            match restore_asset(&mut archive, store, limits, &source) {
+                Ok(r) => {
+                    if let Some(edit) = &mut step.edit {
+                        edit.source = r;
+                    }
+                }
+                Err(w) => {
+                    // No original to redo the crop/arrows from: the step
+                    // keeps its (already baked) screenshot, just no longer
+                    // re-editable.
+                    warnings.push(w);
+                    step.edit = None;
+                }
+            }
         }
         let Some(name) = step.screenshot.take() else {
             continue;

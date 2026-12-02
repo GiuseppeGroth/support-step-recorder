@@ -22,7 +22,7 @@ use uuid::Uuid;
 use crate::assets::{self, AssetStore};
 use crate::i18n::Lang;
 use crate::import::{ImportError, ImportLimits, ImportedRecording};
-use crate::model::{Action, Step};
+use crate::model::{Action, ImageEdit, Step};
 use crate::project::{self, now_rfc3339, OpenedProject, ProjectMetadata, SourceArchive};
 use crate::session::Session;
 use crate::workspace::{RecoveryData, Workspace, RECOVERY_FILE};
@@ -41,6 +41,8 @@ pub enum EditError {
     OutOfRange { index: usize, len: usize },
     /// Not an image of this guide's workspace.
     InvalidAsset(String),
+    /// Baking a crop/annotation edit onto its original image failed.
+    ImageEditFailed(String),
     /// The edit would change nothing.
     NoChange,
     /// Nothing to undo or redo.
@@ -55,6 +57,7 @@ impl fmt::Display for EditError {
                 write!(f, "position {index} out of range (guide has {len} steps)")
             }
             EditError::InvalidAsset(a) => write!(f, "invalid image reference {a}"),
+            EditError::ImageEditFailed(e) => write!(f, "could not edit the image: {e}"),
             EditError::NoChange => write!(f, "nothing changed"),
             EditError::EmptyHistory => write!(f, "nothing to undo or redo"),
         }
@@ -76,39 +79,53 @@ pub enum EditKind {
     Import,
     Redact,
     GuideInfo,
+    /// A crop and/or arrows applied to (or removed from) a screenshot.
+    Annotate,
+    /// Steps appended by "continue recording".
+    AppendRecording,
 }
 
 impl EditKind {
     pub fn label(self, lang: Lang) -> &'static str {
         match self {
-            EditKind::Rename => lang.pick("renommer l'étape", "rename step", "renombrar el paso"),
+            EditKind::Rename => lang.pick("renommer l'étape", "rename step", "renombrar el paso", "Schritt umbenennen"),
             EditKind::Notes => lang.pick(
                 "modifier la consigne",
                 "edit instructions",
-                "editar las instrucciones",
+                "editar las instrucciones", "Anweisung bearbeiten",
             ),
-            EditKind::AddStep => lang.pick("ajouter une étape", "add step", "añadir un paso"),
+            EditKind::AddStep => lang.pick("ajouter une étape", "add step", "añadir un paso", "Schritt hinzufügen"),
             EditKind::AttachImage => lang.pick(
                 "ajouter la capture",
                 "attach screenshot",
-                "añadir la captura",
+                "añadir la captura", "Screenshot anhängen",
             ),
             EditKind::DetachImage => lang.pick(
                 "retirer la capture",
                 "remove screenshot",
-                "quitar la captura",
+                "quitar la captura", "Screenshot entfernen",
             ),
-            EditKind::Delete => lang.pick("supprimer l'étape", "delete step", "eliminar el paso"),
-            EditKind::Move => lang.pick("déplacer l'étape", "move step", "mover el paso"),
-            EditKind::Import => lang.pick("importer des étapes", "import steps", "importar pasos"),
+            EditKind::Delete => lang.pick("supprimer l'étape", "delete step", "eliminar el paso", "Schritt löschen"),
+            EditKind::Move => lang.pick("déplacer l'étape", "move step", "mover el paso", "Schritt verschieben"),
+            EditKind::Import => lang.pick("importer des étapes", "import steps", "importar pasos", "Schritte importieren"),
             EditKind::Redact => lang.pick(
                 "masquer le texte saisi",
                 "redact typed text",
-                "ocultar el texto escrito",
+                "ocultar el texto escrito", "Eingegebenen Text schwärzen",
             ),
             EditKind::GuideInfo => {
-                lang.pick("modifier le guide", "edit guide details", "editar la guía")
+                lang.pick("modifier le guide", "edit guide details", "editar la guía", "Anleitungsdetails bearbeiten")
             }
+            EditKind::Annotate => lang.pick(
+                "modifier l'image",
+                "edit the image",
+                "editar la imagen", "Bild bearbeiten",
+            ),
+            EditKind::AppendRecording => lang.pick(
+                "reprendre l'enregistrement",
+                "continue recording",
+                "continuar la grabación", "Aufnahme fortsetzen",
+            ),
         }
     }
 }
@@ -268,6 +285,9 @@ impl EditorDocument {
                 .is_some_and(|r| !doc.assets.contains(r))
             {
                 s.screenshot = None;
+            }
+            if s.edit.as_ref().is_some_and(|e| !doc.assets.contains(&e.source)) {
+                s.edit = None;
             }
         }
         doc.steps = project::numbered(&steps);
@@ -716,6 +736,72 @@ impl EditorDocument {
             meta.description = description;
             Ok(())
         })
+    }
+
+    /// Bake `edit` onto its original image (`edit.source`) and set the
+    /// result as the step's screenshot. `source` is kept (it is *not* the
+    /// step's previous screenshot, which may already be a baked copy), so
+    /// reopening the edit always starts again from the untouched original —
+    /// never from an already-cropped/annotated one.
+    pub fn apply_image_edit(&mut self, id: Uuid, edit: ImageEdit) -> Result<(), EditError> {
+        let i = self.index_of(id)?;
+        if !self.assets.contains(&edit.source) {
+            return Err(EditError::InvalidAsset(edit.source));
+        }
+        let asset_ref = if edit.is_empty() {
+            edit.source.clone()
+        } else {
+            let original = self
+                .assets
+                .read(&edit.source)
+                .map_err(|e| EditError::ImageEditFailed(e.to_string()))?;
+            let baked = crate::imaging::render_edit(&original, &edit)
+                .map_err(|e| EditError::ImageEditFailed(e.to_string()))?;
+            self.assets
+                .put(&baked, crate::imaging::RENDERED_KIND)
+                .map_err(|e| EditError::ImageEditFailed(e.to_string()))?
+                .0
+        };
+        let stored = if edit.is_empty() { None } else { Some(edit) };
+        self.edit(EditKind::Annotate, |_, steps| {
+            steps[i].screenshot = Some(asset_ref);
+            steps[i].edit = stored;
+            Ok(())
+        })
+    }
+
+    /// Drop a step's edit, restoring its original (unedited) screenshot.
+    pub fn remove_image_edit(&mut self, id: Uuid) -> Result<(), EditError> {
+        let i = self.index_of(id)?;
+        let Some(edit) = self.steps[i].edit.clone() else {
+            return Err(EditError::NoChange);
+        };
+        self.edit(EditKind::Annotate, |_, steps| {
+            steps[i].screenshot = Some(edit.source.clone());
+            steps[i].edit = None;
+            Ok(())
+        })
+    }
+
+    /// Append the steps of a just-stopped recording to this guide
+    /// ("continue recording"): their screenshots are copied into this
+    /// guide's own asset store. The caller is responsible for discarding the
+    /// session's own (temporary) workspace afterwards — this only reads it.
+    pub fn append_session(&mut self, session: &Session) -> Result<Vec<Uuid>, EditError> {
+        let mut steps = session.steps.clone();
+        for step in &mut steps {
+            let Some(name) = step.screenshot.take() else {
+                continue;
+            };
+            let file = session.dir.join(&name);
+            let stored = fs::read(&file).ok().and_then(|bytes| {
+                let kind = assets::ImageKind::sniff(&bytes)?;
+                self.assets.put(&bytes, kind).ok().map(|(r, _)| r)
+            });
+            step.screenshot = stored;
+        }
+        let position = self.steps.len();
+        self.insert_batch(EditKind::AppendRecording, position, steps, Vec::new())
     }
 
     // ── History ─────────────────────────────────────────────────────

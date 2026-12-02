@@ -99,12 +99,12 @@ fn theme_switch(app: &mut App, ui: &mut egui::Ui) {
         Seg {
             icon: Some(Icon::Sun),
             label: None,
-            tip: lang.pick("Thème clair", "Light theme", "Tema claro"),
+            tip: lang.pick("Thème clair", "Light theme", "Tema claro", "Helles Design"),
         },
         Seg {
             icon: Some(Icon::Moon),
             label: None,
-            tip: lang.pick("Thème sombre", "Dark theme", "Tema oscuro"),
+            tip: lang.pick("Thème sombre", "Dark theme", "Tema oscuro", "Dunkles Design"),
         },
         Seg {
             icon: Some(Icon::Monitor),
@@ -112,7 +112,7 @@ fn theme_switch(app: &mut App, ui: &mut egui::Ui) {
             tip: lang.pick(
                 "Suivre le système",
                 "Follow the system",
-                "Seguir el sistema",
+                "Seguir el sistema", "Systemeinstellung folgen",
             ),
         },
     ];
@@ -144,7 +144,7 @@ fn zoom_control(app: &mut App, ui: &mut egui::Ui) {
         if widgets::icon_button(
             ui,
             Icon::Plus,
-            lang.pick("Agrandir (Ctrl +)", "Zoom in (Ctrl +)", "Ampliar (Ctrl +)"),
+            lang.pick("Agrandir (Ctrl +)", "Zoom in (Ctrl +)", "Ampliar (Ctrl +)", "Vergrößern (Strg +)"),
         )
         .clicked()
         {
@@ -164,7 +164,7 @@ fn zoom_control(app: &mut App, ui: &mut egui::Ui) {
         .on_hover_text(lang.pick(
             "Taille normale (Ctrl 0)",
             "Reset zoom (Ctrl 0)",
-            "Tamaño normal (Ctrl 0)",
+            "Tamaño normal (Ctrl 0)", "Normale Größe (Strg 0)",
         ));
     if label.clicked() {
         ctx.set_zoom_factor(1.0);
@@ -173,7 +173,7 @@ fn zoom_control(app: &mut App, ui: &mut egui::Ui) {
         if widgets::icon_button(
             ui,
             Icon::Minus,
-            lang.pick("Réduire (Ctrl -)", "Zoom out (Ctrl -)", "Reducir (Ctrl -)"),
+            lang.pick("Réduire (Ctrl -)", "Zoom out (Ctrl -)", "Reducir (Ctrl -)", "Verkleinern (Strg -)"),
         )
         .clicked()
         {
@@ -222,7 +222,7 @@ pub fn status_bar(app: &App, root: &mut egui::Ui, activity: Option<&str>) {
                     let tip = lang.pick(
                         "Communauté & support",
                         "Community & support",
-                        "Comunidad y soporte",
+                        "Comunidad y soporte", "Community & Support",
                     );
                     ui.hyperlink_to(
                         RichText::new("Discord").size(theme::SIZE_SMALL),

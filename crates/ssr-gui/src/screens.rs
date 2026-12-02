@@ -28,12 +28,12 @@ pub fn idle(app: &mut App, root: &mut egui::Ui) {
                         // The card reads left-aligned inside the centred column.
                         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                         recovery(app, ui);
-                        widgets::eyebrow(ui, lang.pick("Nouvel enregistrement", "New recording", "Nueva grabación"));
+                        widgets::eyebrow(ui, lang.pick("Nouvel enregistrement", "New recording", "Nueva grabación", "Neue Aufnahme"));
                         ui.label(
                             RichText::new(lang.pick(
                                 "Montrez ce qui se passe, clic par clic",
                                 "Show what happens, click by click",
-                                "Muestra lo que pasa, clic a clic",
+                                "Muestra lo que pasa, clic a clic", "Zeigen Sie, was passiert – Klick für Klick",
                             ))
                             .size(theme::SIZE_TITLE)
                             .strong()
@@ -42,29 +42,29 @@ pub fn idle(app: &mut App, root: &mut egui::Ui) {
                         ui.label(RichText::new(lang.pick(
                             "Support Step Recorder note chacune de vos actions pour que le support voie exactement ce qui s'est passé.",
                             "Support Step Recorder notes each of your actions so support can see exactly what happened.",
-                            "Support Step Recorder anota cada una de tus acciones para que el soporte vea exactamente lo que ocurrió.",
+                            "Support Step Recorder anota cada una de tus acciones para que el soporte vea exactamente lo que ocurrió.", "Support Step Recorder zeichnet jede Ihrer Aktionen auf, damit der Support genau sieht, was passiert ist.",
                         )).color(p.text_muted));
                         ui.add_space(14.0);
 
                         feature(ui, Icon::Mouse, lang.pick(
                             "Chaque clic prend une capture de la fenêtre, avec le bouton et la position.",
                             "Every click takes a screenshot of the window, with the button and the position.",
-                            "Cada clic captura la ventana, con el botón y la posición.",
+                            "Cada clic captura la ventana, con el botón y la posición.", "Jeder Klick erstellt einen Screenshot des Fensters, mit Taste und Position.",
                         ));
                         feature(ui, Icon::Keyboard, lang.pick(
                             "Le texte tapé entre deux clics est enregistré comme une étape.",
                             "Text typed between two clicks is recorded as a step.",
-                            "El texto escrito entre dos clics se registra como un paso.",
+                            "El texto escrito entre dos clics se registra como un paso.", "Der zwischen zwei Klicks eingegebene Text wird als Schritt gespeichert.",
                         ));
                         feature(ui, Icon::Pencil, lang.pick(
                             "À l'arrêt, vous arrivez dans l'éditeur : renommez, décrivez, réordonnez ou supprimez les étapes, et combinez plusieurs enregistrements.",
                             "When you stop, you land in the editor: rename, describe, reorder or delete steps, and combine several recordings.",
-                            "Al detener la grabación, llegas al editor: renombra, describe, reordena o elimina pasos, y combina varias grabaciones.",
+                            "Al detener la grabación, llegas al editor: renombra, describe, reordena o elimina pasos, y combina varias grabaciones.", "Beim Beenden gelangen Sie in den Editor: Schritte umbenennen, beschreiben, neu anordnen oder löschen, und mehrere Aufnahmen kombinieren.",
                         ));
                         feature(ui, Icon::Report, lang.pick(
                             "Enregistrez le projet (.ssrproj) pour le reprendre plus tard, puis exportez un ZIP avec un rapport HTML à envoyer.",
                             "Save the project (.ssrproj) to pick it up later, then export a ZIP with an HTML report to send.",
-                            "Guarda el proyecto (.ssrproj) para retomarlo más tarde y luego exporta un ZIP con un informe HTML para enviar.",
+                            "Guarda el proyecto (.ssrproj) para retomarlo más tarde y luego exporta un ZIP con un informe HTML para enviar.", "Speichern Sie das Projekt (.ssrproj), um es später fortzusetzen, und exportieren Sie dann ein ZIP mit einem HTML-Bericht zum Versenden.",
                         ));
 
                         ui.add_space(18.0);
@@ -73,7 +73,7 @@ pub fn idle(app: &mut App, root: &mut egui::Ui) {
                                 ui,
                                 Kind::Record,
                                 Some(Icon::Record),
-                                lang.pick("Démarrer l'enregistrement", "Start recording", "Iniciar la grabación"),
+                                lang.pick("Démarrer l'enregistrement", "Start recording", "Iniciar la grabación", "Aufnahme starten"),
                             )
                             .clicked()
                             {
@@ -86,12 +86,12 @@ pub fn idle(app: &mut App, root: &mut egui::Ui) {
                                 ui,
                                 Kind::Secondary,
                                 Some(Icon::Folder),
-                                lang.pick("Ouvrir un projet…", "Open project…", "Abrir un proyecto…"),
+                                lang.pick("Ouvrir un projet…", "Open project…", "Abrir un proyecto…", "Projekt öffnen…"),
                             )
                             .on_hover_text(lang.pick(
                                 "Reprendre un guide enregistré (.ssrproj).",
                                 "Continue a saved guide (.ssrproj).",
-                                "Retomar una guía guardada (.ssrproj).",
+                                "Retomar una guía guardada (.ssrproj).", "Eine gespeicherte Anleitung (.ssrproj) fortsetzen.",
                             ))
                             .clicked()
                             {
@@ -101,12 +101,12 @@ pub fn idle(app: &mut App, root: &mut egui::Ui) {
                                 ui,
                                 Kind::Secondary,
                                 Some(Icon::Import),
-                                lang.pick("Ouvrir un enregistrement…", "Open recording…", "Abrir una grabación…"),
+                                lang.pick("Ouvrir un enregistrement…", "Open recording…", "Abrir una grabación…", "Aufnahme öffnen…"),
                             )
                             .on_hover_text(lang.pick(
                                 "Éditer un ZIP exporté plus tôt ; l'archive d'origine n'est pas modifiée.",
                                 "Edit a ZIP exported earlier; the original archive is not modified.",
-                                "Editar un ZIP exportado antes; el archivo original no se modifica.",
+                                "Editar un ZIP exportado antes; el archivo original no se modifica.", "Ein zuvor exportiertes ZIP bearbeiten; das Original-Archiv wird nicht verändert.",
                             ))
                             .clicked()
                             {
@@ -118,7 +118,7 @@ pub fn idle(app: &mut App, root: &mut egui::Ui) {
                             RichText::new(lang.pick(
                                 "Les captures restent sur cet ordinateur, dans un dossier privé, jusqu'à ce que vous enregistriez le projet ou exportiez le guide. Sous Wayland, le bureau vous demandera quelle fenêtre ou quel écran partager.",
                                 "Screenshots stay on this computer, in a private folder, until you save the project or export the guide. On Wayland, your desktop will ask which window or screen to share.",
-                                "Las capturas permanecen en este equipo, en una carpeta privada, hasta que guardes el proyecto o exportes la guía. En Wayland, el escritorio te preguntará qué ventana o pantalla compartir.",
+                                "Las capturas permanecen en este equipo, en una carpeta privada, hasta que guardes el proyecto o exportes la guía. En Wayland, el escritorio te preguntará qué ventana o pantalla compartir.", "Screenshots bleiben auf diesem Computer, in einem privaten Ordner, bis Sie das Projekt speichern oder die Anleitung exportieren. Unter Wayland fragt der Desktop, welches Fenster oder welcher Bildschirm geteilt werden soll.",
                             ))
                             .size(theme::SIZE_SMALL)
                             .color(p.text_faint),
@@ -129,7 +129,7 @@ pub fn idle(app: &mut App, root: &mut egui::Ui) {
                             ui.add_space(12.0);
                             banner(ui, Icon::Warning, p.record, &format!(
                                 "{} {err}",
-                                lang.pick("Impossible :", "Could not proceed:", "No se pudo continuar:")
+                                lang.pick("Impossible :", "Could not proceed:", "No se pudo continuar:", "Nicht möglich:")
                             ));
                         }
                         });
@@ -160,7 +160,7 @@ fn recovery(app: &mut App, ui: &mut egui::Ui) {
                     RichText::new(lang.pick(
                         "Travail non enregistré retrouvé",
                         "Unsaved work found",
-                        "Se encontró trabajo sin guardar",
+                        "Se encontró trabajo sin guardar", "Nicht gespeicherte Arbeit gefunden",
                     ))
                     .strong()
                     .color(p.text),
@@ -176,7 +176,7 @@ fn recovery(app: &mut App, ui: &mut egui::Ui) {
                             "« {} » · {} {} · {when}",
                             r.title,
                             r.step_count,
-                            lang.pick("étape(s)", "step(s)", "paso(s)")
+                            lang.pick("étape(s)", "step(s)", "paso(s)", "Schritt(e)")
                         ))
                         .color(p.text),
                     );
@@ -184,7 +184,7 @@ fn recovery(app: &mut App, ui: &mut egui::Ui) {
                         ui,
                         Kind::Primary,
                         None,
-                        lang.pick("Récupérer", "Recover", "Recuperar"),
+                        lang.pick("Récupérer", "Recover", "Recuperar", "Wiederherstellen"),
                     )
                     .clicked()
                     {
@@ -194,7 +194,7 @@ fn recovery(app: &mut App, ui: &mut egui::Ui) {
                         ui,
                         Kind::Ghost,
                         Some(Icon::Trash),
-                        lang.pick("Supprimer", "Discard", "Descartar"),
+                        lang.pick("Supprimer", "Discard", "Descartar", "Verwerfen"),
                     )
                     .clicked()
                     {
@@ -243,6 +243,8 @@ fn banner(ui: &mut egui::Ui, icon: Icon, color: egui::Color32, text: &str) {
 pub fn recording_banner(app: &mut App, root: &mut egui::Ui) {
     let lang = app.lang;
     let p = pal(root.ctx());
+    let paused = app.is_paused();
+    let band = if paused { p.warning } else { p.record };
     let (elapsed, count) = app
         .snapshot
         .as_ref()
@@ -256,57 +258,107 @@ pub fn recording_banner(app: &mut App, root: &mut egui::Ui) {
     egui::Panel::top("stage_band")
         .frame(
             egui::Frame::new()
-                .fill(p.tint(p.record, 26))
-                .stroke(Stroke::new(1.0, p.tint(p.record, 80)))
+                .fill(p.tint(band, 26))
+                .stroke(Stroke::new(1.0, p.tint(band, 80)))
                 .inner_margin(Margin::symmetric(18, 12)),
         )
         .show(root, |ui| {
             egui::Sides::new().shrink_left().truncate().show(
                 ui,
                 |ui| {
-                    widgets::live_dot(ui, 22.0, p.record);
+                    if paused {
+                        icons::icon(ui, Icon::Pause, 22.0, band);
+                    } else {
+                        widgets::live_dot(ui, 22.0, band);
+                    }
                     ui.label(
-                        RichText::new(lang.pick("Enregistrement", "Recording", "Grabación"))
-                            .size(18.0)
-                            .strong()
-                            .color(p.record),
+                        RichText::new(if paused {
+                            lang.pick("En pause", "Paused", "En pausa", "Pausiert")
+                        } else {
+                            lang.pick("Enregistrement", "Recording", "Grabación", "Aufnahme")
+                        })
+                        .size(18.0)
+                        .strong()
+                        .color(band),
                     );
                     ui.add_space(8.0);
-                    stat(ui, Icon::Clock, &steps::clock(elapsed), lang.pick("Durée", "Elapsed", "Duración"));
+                    stat(ui, Icon::Clock, &steps::clock(elapsed), lang.pick("Durée", "Elapsed", "Duración", "Dauer"));
                     stat(
                         ui,
                         Icon::Camera,
                         &count.to_string(),
-                        lang.pick("Étapes", "Steps", "Pasos"),
+                        lang.pick("Étapes", "Steps", "Pasos", "Schritte"),
                     );
+                    let hint = if paused {
+                        lang.pick(
+                            "Capture suspendue : clics et texte tapé ne créent plus d'étape. Reprenez quand vous êtes prêt.",
+                            "Capture suspended: clicks and typed text no longer create a step. Resume when you're ready.",
+                            "Captura suspendida: los clics y el texto escrito ya no crean un paso. Reanuda cuando quieras.", "Aufnahme pausiert: Klicks und eingegebener Text erzeugen keinen Schritt mehr. Setzen Sie fort, wenn Sie bereit sind.",
+                        )
+                    } else {
+                        lang.pick(
+                            "Utilisez l'application à documenter, puis revenez ici pour arrêter.",
+                            "Use the application you want to document, then come back here to stop.",
+                            "Usa la aplicación que quieres documentar y vuelve aquí para detener la grabación.", "Verwenden Sie die zu dokumentierende Anwendung und kommen Sie dann hierher zurück, um zu beenden.",
+                        )
+                    };
                     ui.add(
                         egui::Label::new(
-                            RichText::new(lang.pick(
-                                "Utilisez l'application à documenter, puis revenez ici pour arrêter.",
-                                "Use the application you want to document, then come back here to stop.",
-                                "Usa la aplicación que quieres documentar y vuelve aquí para detener la grabación.",
-                            ))
-                            .size(theme::SIZE_SMALL)
-                            .color(p.text_muted),
+                            RichText::new(hint)
+                                .size(theme::SIZE_SMALL)
+                                .color(p.text_muted),
                         )
                         .truncate(),
                     )
                     .on_hover_text(format!(
                         "{} {backend}",
-                        lang.pick("Capture des entrées :", "Input capture:", "Captura de entradas:")
+                        lang.pick("Capture des entrées :", "Input capture:", "Captura de entradas:", "Eingabeerfassung:")
                     ));
                 },
                 |ui| {
-                    if widgets::big_button(
-                        ui,
-                        Kind::Record,
-                        Some(Icon::Stop),
-                        lang.pick("Arrêter", "Stop", "Detener"),
-                    )
-                    .clicked()
-                    {
-                        app.stop();
-                    }
+                    ui.horizontal(|ui| {
+                        if widgets::button(
+                            ui,
+                            Kind::Secondary,
+                            Some(if paused { Icon::Record } else { Icon::Pause }),
+                            if paused {
+                                lang.pick("Reprendre", "Resume", "Reanudar", "Fortsetzen")
+                            } else {
+                                lang.pick("Pause", "Pause", "Pausa", "Pause")
+                            },
+                        )
+                        .on_hover_text(if paused {
+                            lang.pick(
+                                "Reprendre la capture des clics et du texte tapé",
+                                "Resume capturing clicks and typed text",
+                                "Reanudar la captura de clics y texto escrito", "Die Erfassung von Klicks und eingegebenem Text fortsetzen",
+                            )
+                        } else {
+                            lang.pick(
+                                "Suspendre la capture (le texte en cours est clos comme une étape)",
+                                "Suspend capture (text typed so far is closed off as a step)",
+                                "Suspender la captura (el texto en curso se cierra como un paso)", "Erfassung pausieren (der bisherige Text wird als Schritt abgeschlossen)",
+                            )
+                        })
+                        .clicked()
+                        {
+                            if paused {
+                                app.resume_recording();
+                            } else {
+                                app.pause_recording();
+                            }
+                        }
+                        if widgets::big_button(
+                            ui,
+                            Kind::Record,
+                            Some(Icon::Stop),
+                            lang.pick("Arrêter", "Stop", "Detener", "Beenden"),
+                        )
+                        .clicked()
+                        {
+                            app.stop();
+                        }
+                    });
                 },
             );
         });
@@ -348,6 +400,7 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
             ssr_core::Lang::Fr => 1320.0,
             ssr_core::Lang::En => 1180.0,
             ssr_core::Lang::Es => 1280.0,
+            ssr_core::Lang::De => 1360.0,
         };
 
     #[derive(Clone, Copy, PartialEq)]
@@ -362,6 +415,7 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
         Export,
         Info,
         New,
+        Continue,
         OpenProject,
         OpenRecording,
         Close,
@@ -382,16 +436,16 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         let steps_word = if count == 1 {
-                            lang.pick("étape", "step", "paso")
+                            lang.pick("étape", "step", "paso", "Schritt")
                         } else {
-                            lang.pick("étapes", "steps", "pasos")
+                            lang.pick("étapes", "steps", "pasos", "Schritte")
                         };
                         ui.horizontal(|ui| {
                             widgets::eyebrow(
                                 ui,
                                 &format!(
                                     "{} · {count} {steps_word}",
-                                    lang.pick("Guide", "Guide", "Guía")
+                                    lang.pick("Guide", "Guide", "Guía", "Anleitung")
                                 ),
                             );
                             save_state(app, ui);
@@ -409,13 +463,13 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
                                     .on_hover_text(lang.pick(
                                         "Modifier le titre et l'introduction",
                                         "Edit the title and introduction",
-                                        "Editar el título y la introducción",
+                                        "Editar el título y la introducción", "Titel und Einleitung bearbeiten",
                                     ))
                                     .clicked()
                                     || widgets::icon_button(
                                         ui,
                                         Icon::Pencil,
-                                        lang.pick("Détails du guide…", "Guide details…", "Detalles de la guía…"),
+                                        lang.pick("Détails du guide…", "Guide details…", "Detalles de la guía…", "Anleitungsdetails…"),
                                     )
                                     .clicked())
                             {
@@ -427,50 +481,70 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
                 |ui| {
                     ui.add_enabled_ui(!app.is_busy(), |ui| {
                         // Laid out right to left.
-                        ui.menu_button(lang.pick("Plus…", "More…", "Más…"), |ui| {
+                        ui.menu_button(lang.pick("Plus…", "More…", "Más…", "Mehr…"), |ui| {
                             let item = |ui: &mut egui::Ui, a: Act, label: &str| {
                                 if ui.button(label).clicked() {
                                     act.set(Some(a));
                                     ui.close();
                                 }
                             };
-                            item(ui, Act::SaveAs, lang.pick("Enregistrer le projet sous…", "Save project as…", "Guardar el proyecto como…"));
-                            item(ui, Act::Info, lang.pick("Détails du guide…", "Guide details…", "Detalles de la guía…"));
+                            item(ui, Act::SaveAs, lang.pick("Enregistrer le projet sous…", "Save project as…", "Guardar el proyecto como…", "Projekt speichern unter…"));
+                            item(ui, Act::Info, lang.pick("Détails du guide…", "Guide details…", "Detalles de la guía…", "Anleitungsdetails…"));
                             if compact {
                                 ui.separator();
-                                item(ui, Act::Import, lang.pick("Importer des étapes…", "Import steps…", "Importar pasos…"));
-                                item(ui, Act::AddImage, lang.pick("Ajouter une image…", "Add image…", "Añadir imagen…"));
-                                item(ui, Act::AddStep, lang.pick("Ajouter une étape rédigée", "Add written step", "Añadir un paso redactado"));
-                                item(ui, Act::New, lang.pick("Nouvel enregistrement", "New recording", "Nueva grabación"));
+                                item(ui, Act::Import, lang.pick("Importer des étapes…", "Import steps…", "Importar pasos…", "Schritte importieren…"));
+                                item(ui, Act::AddImage, lang.pick("Ajouter une image…", "Add image…", "Añadir imagen…", "Bild hinzufügen…"));
+                                item(ui, Act::AddStep, lang.pick("Ajouter une étape rédigée", "Add written step", "Añadir un paso redactado", "Verfassten Schritt hinzufügen"));
+                                item(ui, Act::New, lang.pick("Nouvel enregistrement", "New recording", "Nueva grabación", "Neue Aufnahme"));
+                                if editable {
+                                    item(ui, Act::Continue, lang.pick("Reprendre l'enregistrement", "Continue recording", "Continuar la grabación", "Aufnahme fortsetzen"));
+                                }
                             }
                             ui.separator();
-                            item(ui, Act::OpenProject, lang.pick("Ouvrir un projet…", "Open project…", "Abrir un proyecto…"));
-                            item(ui, Act::OpenRecording, lang.pick("Ouvrir un enregistrement…", "Open recording…", "Abrir una grabación…"));
-                            item(ui, Act::Close, lang.pick("Fermer le guide", "Close guide", "Cerrar la guía"));
+                            item(ui, Act::OpenProject, lang.pick("Ouvrir un projet…", "Open project…", "Abrir un proyecto…", "Projekt öffnen…"));
+                            item(ui, Act::OpenRecording, lang.pick("Ouvrir un enregistrement…", "Open recording…", "Abrir una grabación…", "Aufnahme öffnen…"));
+                            item(ui, Act::Close, lang.pick("Fermer le guide", "Close guide", "Cerrar la guía", "Anleitung schließen"));
                         })
                         .response
-                        .on_hover_text(lang.pick("Plus d'actions", "More actions", "Más acciones"));
+                        .on_hover_text(lang.pick("Plus d'actions", "More actions", "Más acciones", "Weitere Aktionen"));
                         if !compact
                             && widgets::button(
                                 ui,
                                 Kind::Secondary,
                                 Some(Icon::Record),
-                                lang.pick("Nouvel enregistrement", "New recording", "Nueva grabación"),
+                                lang.pick("Nouvel enregistrement", "New recording", "Nueva grabación", "Neue Aufnahme"),
                             )
                             .clicked()
                         {
                             act.set(Some(Act::New));
                         }
+                        if !compact
+                            && editable
+                            && widgets::button(
+                                ui,
+                                Kind::Secondary,
+                                Some(Icon::Record),
+                                lang.pick("Reprendre l'enregistrement", "Continue recording", "Continuar la grabación", "Aufnahme fortsetzen"),
+                            )
+                            .on_hover_text(lang.pick(
+                                "Enregistre de nouvelles étapes et les ajoute à la fin de ce guide.",
+                                "Records new steps and appends them to the end of this guide.",
+                                "Graba nuevos pasos y los añade al final de esta guía.", "Nimmt neue Schritte auf und fügt sie am Ende dieser Anleitung hinzu.",
+                            ))
+                            .clicked()
+                        {
+                            act.set(Some(Act::Continue));
+                        }
                         if widgets::button(
                             ui,
                             Kind::Secondary,
                             Some(Icon::Report),
-                            lang.pick("Exporter le guide…", "Export guide…", "Exportar la guía…"),
+                            lang.pick("Exporter le guide…", "Export guide…", "Exportar la guía…", "Anleitung exportieren…"),
                         )
                         .on_hover_text(lang.pick(
                             "ZIP à partager : rapport HTML, steps.json et captures (Ctrl+E). Ne remplace pas l'enregistrement du projet.",
                             "ZIP to share: HTML report, steps.json and screenshots (Ctrl+E). Does not replace saving the project.",
-                            "ZIP para compartir: informe HTML, steps.json y capturas (Ctrl+E). No reemplaza el guardado del proyecto.",
+                            "ZIP para compartir: informe HTML, steps.json y capturas (Ctrl+E). No reemplaza el guardado del proyecto.", "ZIP zum Teilen: HTML-Bericht, steps.json und Screenshots (Strg+E). Ersetzt nicht das Speichern des Projekts.",
                         ))
                         .clicked()
                         {
@@ -481,12 +555,12 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
                             ui,
                             kind,
                             Some(Icon::Save),
-                            lang.pick("Enregistrer le projet", "Save project", "Guardar el proyecto"),
+                            lang.pick("Enregistrer le projet", "Save project", "Guardar el proyecto", "Projekt speichern"),
                         )
                         .on_hover_text(lang.pick(
                             "Projet éditable .ssrproj, pour reprendre plus tard (Ctrl+S).",
                             "Editable .ssrproj project, to continue later (Ctrl+S).",
-                            "Proyecto editable .ssrproj, para retomar más tarde (Ctrl+S).",
+                            "Proyecto editable .ssrproj, para retomar más tarde (Ctrl+S).", "Bearbeitbares .ssrproj-Projekt, um später fortzufahren (Strg+S).",
                         ))
                         .clicked()
                         {
@@ -498,12 +572,12 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
                                     ui,
                                     Kind::Ghost,
                                     Some(Icon::Image),
-                                    lang.pick("Image…", "Image…", "Imagen…"),
+                                    lang.pick("Image…", "Image…", "Imagen…", "Bild…"),
                                 )
                                 .on_hover_text(lang.pick(
                                     "Ajouter une image PNG, JPEG ou WebP",
                                     "Add a PNG, JPEG or WebP image",
-                                    "Añadir una imagen PNG, JPEG o WebP",
+                                    "Añadir una imagen PNG, JPEG o WebP", "Ein PNG-, JPEG- oder WebP-Bild hinzufügen",
                                 ))
                                 .clicked()
                                 {
@@ -513,12 +587,12 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
                                     ui,
                                     Kind::Ghost,
                                     Some(Icon::Plus),
-                                    lang.pick("Étape", "Step", "Paso"),
+                                    lang.pick("Étape", "Step", "Paso", "Schritt"),
                                 )
                                 .on_hover_text(lang.pick(
                                     "Ajouter une étape rédigée après la sélection",
                                     "Add a written step after the selection",
-                                    "Añadir un paso redactado después de la selección",
+                                    "Añadir un paso redactado después de la selección", "Verfassten Schritt nach der Auswahl hinzufügen",
                                 ))
                                 .clicked()
                                 {
@@ -528,12 +602,12 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
                                     ui,
                                     Kind::Ghost,
                                     Some(Icon::Import),
-                                    lang.pick("Importer…", "Import…", "Importar…"),
+                                    lang.pick("Importer…", "Import…", "Importar…", "Importieren…"),
                                 )
                                 .on_hover_text(lang.pick(
                                     "Importer des étapes d'autres enregistrements (ZIP ou .ssrproj)",
                                     "Import steps from other recordings (ZIP or .ssrproj)",
-                                    "Importar pasos de otras grabaciones (ZIP o .ssrproj)",
+                                    "Importar pasos de otras grabaciones (ZIP o .ssrproj)", "Schritte aus anderen Aufnahmen importieren (ZIP oder .ssrproj)",
                                 ))
                                 .clicked()
                                 {
@@ -543,8 +617,8 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
                         }
                         ui.add_space(6.0);
                         let redo_tip = match redo {
-                            Some(k) => format!("{} {} (Ctrl+Shift+Z)", lang.pick("Rétablir :", "Redo:", "Rehacer:"), k.label(lang)),
-                            None => lang.pick("Rien à rétablir", "Nothing to redo", "Nada que rehacer").into(),
+                            Some(k) => format!("{} {} (Ctrl+Shift+Z)", lang.pick("Rétablir :", "Redo:", "Rehacer:", "Wiederholen:"), k.label(lang)),
+                            None => lang.pick("Rien à rétablir", "Nothing to redo", "Nada que rehacer", "Nichts zu wiederholen").into(),
                         };
                         ui.add_enabled_ui(editable && redo.is_some(), |ui| {
                             if widgets::icon_button(ui, Icon::Redo, &redo_tip).clicked() {
@@ -552,8 +626,8 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
                             }
                         });
                         let undo_tip = match undo {
-                            Some(k) => format!("{} {} (Ctrl+Z)", lang.pick("Annuler :", "Undo:", "Deshacer:"), k.label(lang)),
-                            None => lang.pick("Rien à annuler", "Nothing to undo", "Nada que deshacer").into(),
+                            Some(k) => format!("{} {} (Ctrl+Z)", lang.pick("Annuler :", "Undo:", "Deshacer:", "Rückgängig:"), k.label(lang)),
+                            None => lang.pick("Rien à annuler", "Nothing to undo", "Nada que deshacer", "Nichts rückgängig zu machen").into(),
                         };
                         ui.add_enabled_ui(editable && undo.is_some(), |ui| {
                             if widgets::icon_button(ui, Icon::Undo, &undo_tip).clicked() {
@@ -590,6 +664,7 @@ pub fn review_header(app: &mut App, root: &mut egui::Ui) {
             }
         }
         Some(Act::New) => app.request(Intent::NewRecording),
+        Some(Act::Continue) => app.continue_recording(),
         Some(Act::OpenProject) => app.request(Intent::OpenProject),
         Some(Act::OpenRecording) => app.request(Intent::OpenRecording),
         Some(Act::Close) => app.request(Intent::CloseGuide),
@@ -607,7 +682,7 @@ fn save_state(app: &App, ui: &mut egui::Ui) {
         widgets::pill(
             ui,
             None,
-            lang.pick("En cours…", "Working…", "En curso…"),
+            lang.pick("En cours…", "Working…", "En curso…", "Läuft…"),
             p.accent_text,
         );
         return;
@@ -617,7 +692,7 @@ fn save_state(app: &App, ui: &mut egui::Ui) {
             widgets::pill(
                 ui,
                 Some(Icon::Check),
-                lang.pick("Enregistré", "Saved", "Guardado"),
+                lang.pick("Enregistré", "Saved", "Guardado", "Gespeichert"),
                 p.success,
             )
             .on_hover_text(path.display().to_string());
@@ -626,20 +701,20 @@ fn save_state(app: &App, ui: &mut egui::Ui) {
             widgets::pill(
                 ui,
                 Some(Icon::Warning),
-                lang.pick("Modifications non enregistrées", "Unsaved changes", "Cambios sin guardar"),
+                lang.pick("Modifications non enregistrées", "Unsaved changes", "Cambios sin guardar", "Nicht gespeicherte Änderungen"),
                 p.warning,
             )
             .on_hover_text(match path {
                 Some(p) => format!(
                     "{} {}",
-                    lang.pick("Projet :", "Project:", "Proyecto:"),
+                    lang.pick("Projet :", "Project:", "Proyecto:", "Projekt:"),
                     p.display()
                 ),
                 None => lang
                     .pick(
                         "Ce guide n'a pas encore de fichier projet : enregistrez-le pour le reprendre plus tard.",
                         "This guide has no project file yet: save it to continue later.",
-                        "Esta guía aún no tiene archivo de proyecto: guárdala para retomarla más tarde.",
+                        "Esta guía aún no tiene archivo de proyecto: guárdala para retomarla más tarde.", "Diese Anleitung hat noch keine Projektdatei: Speichern Sie sie, um später fortzufahren.",
                     )
                     .into(),
             });
@@ -647,13 +722,13 @@ fn save_state(app: &App, ui: &mut egui::Ui) {
     }
     if let Some(path) = doc.export_path() {
         let (text, color) = if doc.is_exported() {
-            (lang.pick("Exporté", "Exported", "Exportado"), p.success)
+            (lang.pick("Exporté", "Exported", "Exportado", "Exportiert"), p.success)
         } else {
             (
                 lang.pick(
                     "Export à refaire",
                     "Export outdated",
-                    "Exportación desactualizada",
+                    "Exportación desactualizada", "Export veraltet",
                 ),
                 p.text_faint,
             )
@@ -665,7 +740,7 @@ fn save_state(app: &App, ui: &mut egui::Ui) {
         widgets::pill(
             ui,
             Some(Icon::Warning),
-            lang.pick("Échec", "Failed", "Error"),
+            lang.pick("Échec", "Failed", "Error", "Fehlgeschlagen"),
             p.record,
         )
         .on_hover_text(err);

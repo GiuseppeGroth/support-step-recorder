@@ -71,6 +71,24 @@ impl Recorder {
         self.backend_name
     }
 
+    /// Suspend la capture (clics et texte tapé ne créent plus d'étape).
+    pub fn pause(&self) {
+        if let Ok(mut s) = self.session.lock() {
+            s.pause();
+        }
+    }
+
+    /// Reprend la capture après une pause.
+    pub fn resume(&self) {
+        if let Ok(mut s) = self.session.lock() {
+            s.resume();
+        }
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.session.lock().map(|s| s.paused).unwrap_or(false)
+    }
+
     /// Arrête la capture et renvoie la session figée.
     pub fn stop(mut self) -> Arc<Mutex<Session>> {
         // Marque l'arrêt AVANT de drainer les événements restants : ainsi le clic
@@ -133,9 +151,13 @@ fn on_click(
     jobs: &Sender<Job>,
     lang: Lang,
 ) {
-    // Court-circuit si l'enregistrement est déjà terminé : évite une capture
-    // inutile (notamment le clic sur « Arrêter »).
-    if !session.lock().map(|s| s.recording).unwrap_or(false) {
+    // Court-circuit si l'enregistrement est déjà terminé ou en pause : évite
+    // une capture inutile (notamment le clic sur « Arrêter »).
+    if !session
+        .lock()
+        .map(|s| s.recording && !s.paused)
+        .unwrap_or(false)
+    {
         return;
     }
     // A click on the recorder itself (Stop, the steps list...) is not a step.
@@ -161,7 +183,7 @@ fn on_click(
         Ok(s) => s,
         Err(_) => return,
     };
-    if !s.recording {
+    if !s.recording || s.paused {
         return;
     }
     let name = s.next_screenshot_name();
@@ -181,7 +203,7 @@ fn on_key_down(session: &Arc<Mutex<Session>>, key: Keycode) {
         Ok(s) => s,
         Err(_) => return,
     };
-    if !s.recording {
+    if !s.recording || s.paused {
         return;
     }
     if text::is_shift(&key) {
@@ -198,6 +220,8 @@ fn on_key_up(session: &Arc<Mutex<Session>>, key: Keycode) {
         return;
     }
     if let Ok(mut s) = session.lock() {
-        s.shift_down = false;
+        if !s.paused {
+            s.shift_down = false;
+        }
     }
 }

@@ -1,5 +1,6 @@
 # Artefacts de compilation
 /target
+/ssr
 
 # Sessions et exports produits à l'exécution
 /ssr-sessions

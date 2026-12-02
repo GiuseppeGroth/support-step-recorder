@@ -4606,9 +4606,11 @@ checksum = "6637bab7722d379c8b41ba849228d680cc12d0a45ba1fa2b48f2a30577a06731"
 name = "support-step-recorder-core"
 version = "0.4.0"
 dependencies = [
+ "ab_glyph",
  "ashpd",
  "chrono",
  "device_query",
+ "epaint_default_fonts",
  "evdev",
  "image",
  "pipewire",

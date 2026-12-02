@@ -29,7 +29,7 @@ pub enum Button {
 impl Button {
     /// Libellé du bouton dans la langue donnée.
     pub fn label(self, lang: crate::i18n::Lang) -> String {
-        use crate::i18n::Lang::{En, Es, Fr};
+        use crate::i18n::Lang::{De, En, Es, Fr};
         match (lang, self) {
             (Fr, Button::Left) => "gauche".into(),
             (Fr, Button::Middle) => "milieu".into(),
@@ -43,6 +43,10 @@ impl Button {
             (Es, Button::Middle) => "central".into(),
             (Es, Button::Right) => "derecho".into(),
             (Es, Button::Other(n)) => format!("botón {n}"),
+            (De, Button::Left) => "links".into(),
+            (De, Button::Middle) => "mittlere".into(),
+            (De, Button::Right) => "rechts".into(),
+            (De, Button::Other(n)) => format!("Taste {n}"),
         }
     }
 }

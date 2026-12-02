@@ -83,7 +83,7 @@ impl Viewer {
             if widgets::icon_button(
                 ui,
                 Icon::Minus,
-                lang.pick("Dézoomer", "Zoom out", "Reducir zoom"),
+                lang.pick("Dézoomer", "Zoom out", "Reducir zoom", "Verkleinern"),
             )
             .clicked()
             {
@@ -98,12 +98,12 @@ impl Viewer {
             .on_hover_text(lang.pick(
                 "Taille réelle de la capture, en pixels",
                 "Size relative to the screenshot's actual pixels",
-                "Tamaño real de la captura, en píxeles",
+                "Tamaño real de la captura, en píxeles", "Tatsächliche Pixelgröße des Screenshots",
             ));
             if widgets::icon_button(
                 ui,
                 Icon::Plus,
-                lang.pick("Zoomer", "Zoom in", "Aumentar zoom"),
+                lang.pick("Zoomer", "Zoom in", "Aumentar zoom", "Vergrößern"),
             )
             .clicked()
             {
@@ -113,7 +113,7 @@ impl Viewer {
             if widgets::icon_button(
                 ui,
                 Icon::Fit,
-                lang.pick("Ajuster à la vue", "Fit to view", "Ajustar a la vista"),
+                lang.pick("Ajuster à la vue", "Fit to view", "Ajustar a la vista", "An Ansicht anpassen"),
             )
             .clicked()
             {
@@ -126,7 +126,7 @@ impl Viewer {
                     lang.pick(
                         "Agrandir (Échap pour fermer)",
                         "Enlarge (Esc to close)",
-                        "Ampliar (Esc para cerrar)",
+                        "Ampliar (Esc para cerrar)", "Vergrößern (Esc zum Schließen)",
                     ),
                 )
                 .clicked()
@@ -140,7 +140,7 @@ impl Viewer {
                     egui::RichText::new(lang.pick(
                         "Molette : zoom · glisser : déplacer · double-clic : 1:1",
                         "Wheel: zoom · drag: pan · double-click: 1:1",
-                        "Rueda: zoom · arrastrar: mover · doble clic: 1:1",
+                        "Rueda: zoom · arrastrar: mover · doble clic: 1:1", "Mausrad: Zoom · Ziehen: Verschieben · Doppelklick: 1:1",
                     ))
                     .size(theme::SIZE_SMALL)
                     .color(p.text_faint),

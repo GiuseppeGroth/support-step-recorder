@@ -19,6 +19,10 @@ pub struct Session {
     pub steps: Vec<Step>,
     /// `true` tant que la capture est active.
     pub recording: bool,
+    /// `true` tant que la capture est volontairement suspendue : la session
+    /// reste active (`recording` ne change pas) mais clics et texte ne
+    /// créent plus d'étape.
+    pub paused: bool,
     /// État de la touche Maj (suivi pour la casse du texte saisi).
     pub shift_down: bool,
     /// Langue dans laquelle les descriptions d'étapes sont construites.
@@ -39,6 +43,7 @@ impl Session {
             started_at: Local::now(),
             steps: Vec::new(),
             recording: true,
+            paused: false,
             shift_down: false,
             lang,
             start_ms: now_ms(),
@@ -117,6 +122,21 @@ impl Session {
         self.recording = false;
     }
 
+    /// Suspend la capture : le texte en attente est d'abord clos comme une
+    /// étape à part (une reprise ne doit pas s'y mêler).
+    pub fn pause(&mut self) {
+        if self.paused {
+            return;
+        }
+        self.flush_text(None);
+        self.paused = true;
+    }
+
+    /// Reprend la capture après une pause.
+    pub fn resume(&mut self) {
+        self.paused = false;
+    }
+
     fn push_step(
         &mut self,
         action: Action,
@@ -138,6 +158,7 @@ impl Session {
             notes: String::new(),
             source: None,
             kind: crate::model::StepKind::Captured,
+            edit: None,
         });
     }
 }

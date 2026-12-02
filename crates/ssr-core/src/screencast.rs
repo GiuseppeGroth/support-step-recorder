@@ -34,9 +34,21 @@ pub struct Frame {
     stride: usize,
     format: spa::param::video::VideoFormat,
     bytes: Vec<u8>,
+    /// Position du curseur au moment de cette frame, dans le même espace de
+    /// coordonnées que l'image (coin haut-gauche à (0, 0)) — `None` si le
+    /// portail n'en a pas fourni pour cette frame. Permet de marquer l'endroit
+    /// du clic même quand la source partagée est tout l'espace de travail
+    /// (plusieurs écrans) plutôt qu'une fenêtre précise.
+    cursor: Option<(i32, i32)>,
 }
 
 impl Frame {
+    /// Position du curseur au moment de cette frame, si le portail en a fourni
+    /// une (mode `CursorMode::Metadata`).
+    pub fn cursor(&self) -> Option<(i32, i32)> {
+        self.cursor
+    }
+
     /// Convertit la frame en RGBA contigu (`None` si format non géré).
     pub fn to_rgba(&self) -> Option<Vec<u8>> {
         to_rgba(
@@ -52,9 +64,12 @@ impl Frame {
     ///
     /// Mutter livre les captures de fenêtre dans un buffer à la taille de l'écran,
     /// avec du noir autour ; on rogne ce noir pour ne garder que le contenu.
-    /// Renvoie `(rgba, largeur, hauteur)` de la zone recadrée. Si la frame est
-    /// entièrement noire, on renvoie l'image entière (recadrer donnerait du vide).
-    pub fn to_rgba_cropped(&self) -> Option<(Vec<u8>, u32, u32)> {
+    /// Renvoie `(rgba, largeur, hauteur, x0, y0)` de la zone recadrée — `x0`/`y0`
+    /// étant son origine dans la frame d'origine (utile pour recaler une position,
+    /// comme celle du curseur, après recadrage). Si la frame est entièrement
+    /// noire, on renvoie l'image entière (recadrer donnerait du vide), avec une
+    /// origine de (0, 0).
+    pub fn to_rgba_cropped(&self) -> Option<(Vec<u8>, u32, u32, i32, i32)> {
         let (swap_rb, opaque) = rb_opaque(self.format)?;
         let (w, h) = (self.width as usize, self.height as usize);
         if self.stride < w * 4 || self.bytes.len() < self.stride * h {
@@ -84,7 +99,7 @@ impl Frame {
         }
         if !found {
             let rgba = self.to_rgba()?;
-            return Some((rgba, self.width, self.height));
+            return Some((rgba, self.width, self.height, 0, 0));
         }
 
         let (cw, ch) = (x1 - x0 + 1, y1 - y0 + 1);
@@ -107,7 +122,7 @@ impl Frame {
                 d[3] = if opaque { 255 } else { s[3] };
             }
         }
-        Some((out, cw as u32, ch as u32))
+        Some((out, cw as u32, ch as u32, x0 as i32, y0 as i32))
     }
 }
 
@@ -123,11 +138,18 @@ fn rb_opaque(format: spa::param::video::VideoFormat) -> Option<(bool, bool)> {
     }
 }
 
+/// Au-delà de cet âge, la dernière frame n'est plus utilisable : elle date
+/// d'avant une coupure du flux (écran verrouillé — la plupart des
+/// compositeurs suspendent le partage d'écran tant que l'écran est verrouillé,
+/// pour qu'aucune capture ne puisse voir au-delà de l'écran de verrouillage) et
+/// montrerait l'état d'avant le verrouillage, pas celui du clic actuel.
+const STALE_AFTER: Duration = Duration::from_secs(3);
+
 /// Capture d'écran active via le portail : détient le thread PipeWire et
 /// expose la dernière frame reçue. À la destruction, arrête le flux et ferme
 /// la session du portail.
 pub struct PortalCapture {
-    latest: Arc<Mutex<Option<Frame>>>,
+    latest: Arc<Mutex<Option<(Frame, Instant)>>>,
     stop: Option<pw::channel::Sender<()>>,
     thread: Option<JoinHandle<()>>,
 }
@@ -156,9 +178,17 @@ impl PortalCapture {
         })
     }
 
-    /// Dernière frame livrée par le flux, s'il y en a une.
+    /// Dernière frame livrée par le flux, si elle est encore fraîche.
+    /// `None` aussi quand le flux est resté silencieux trop longtemps (écran
+    /// verrouillé puis déverrouillé, par exemple) : mieux vaut un repli (image
+    /// de remplacement) qu'une capture montrant l'état d'avant la coupure.
     pub fn latest_frame(&self) -> Option<Frame> {
-        self.latest.lock().ok().and_then(|g| g.clone())
+        let guard = self.latest.lock().ok()?;
+        let (frame, at) = guard.as_ref()?;
+        if at.elapsed() > STALE_AFTER {
+            return None;
+        }
+        Some(frame.clone())
     }
 }
 
@@ -176,14 +206,14 @@ impl Drop for PortalCapture {
 /// Données passées aux callbacks PipeWire.
 struct UserData {
     format: spa::param::video::VideoInfoRaw,
-    latest: Arc<Mutex<Option<Frame>>>,
+    latest: Arc<Mutex<Option<(Frame, Instant)>>>,
     /// Dernière frame stockée (throttle : on ne garde qu'une frame ~toutes les
     /// 100 ms, largement assez pour une capture au clic).
     last_store: Option<Instant>,
 }
 
 /// Corps du thread de capture : portail (async) puis boucle PipeWire (bloquante).
-fn run(latest: Arc<Mutex<Option<Frame>>>, stop_rx: pw::channel::Receiver<()>) -> io::Result<()> {
+fn run(latest: Arc<Mutex<Option<(Frame, Instant)>>>, stop_rx: pw::channel::Receiver<()>) -> io::Result<()> {
     // 1) Portail ScreenCast. ashpd (feature async-io) pilote l'IO zbus depuis un
     //    réacteur global : on peut donc bloquer ici avec pollster, et la session
     //    reste vivante pendant tout le flux sans runtime à garder actif.
@@ -236,6 +266,16 @@ fn run(latest: Arc<Mutex<Option<Frame>>>, stop_rx: pw::channel::Receiver<()>) ->
             let Some(mut buffer) = stream.dequeue_buffer() else {
                 return;
             };
+            // Position du curseur fournie par le portail (`CursorMode::Metadata`) :
+            // un `id` de 0 veut dire « rien de neuf dans cette frame », pas une
+            // position (0, 0) valide.
+            let cursor = buffer
+                .find_meta::<spa::buffer::meta::MetaCursor>()
+                .filter(|m| m.is_valid())
+                .map(|m| {
+                    let p = m.position();
+                    (p.x, p.y)
+                });
             let datas = buffer.datas_mut();
             let Some(data) = datas.first_mut() else {
                 return;
@@ -263,13 +303,17 @@ fn run(latest: Arc<Mutex<Option<Frame>>>, stop_rx: pw::channel::Receiver<()>) ->
             // On copie la frame brute ; la conversion RGBA est faite plus tard,
             // seulement quand un clic déclenche une capture.
             if let Ok(mut slot) = ud.latest.lock() {
-                *slot = Some(Frame {
-                    width,
-                    height,
-                    stride,
-                    format,
-                    bytes: bytes[..needed].to_vec(),
-                });
+                *slot = Some((
+                    Frame {
+                        width,
+                        height,
+                        stride,
+                        format,
+                        bytes: bytes[..needed].to_vec(),
+                        cursor,
+                    },
+                    Instant::now(),
+                ));
             }
             ud.last_store = Some(Instant::now());
         })
@@ -380,7 +424,12 @@ async fn negotiate() -> ashpd::Result<Portal> {
         .select_sources(
             &session,
             SelectSourcesOptions::default()
-                .set_cursor_mode(CursorMode::Embedded)
+                // Metadata (pas Embedded) : on reçoit la position du curseur en
+                // clair (spa_meta_cursor) pour marquer le clic nous-mêmes — y
+                // compris quand la source partagée est tout l'espace de travail
+                // (plusieurs écrans), où le curseur système seul ne suffirait
+                // pas à repérer l'endroit visé.
+                .set_cursor_mode(CursorMode::Metadata)
                 .set_sources(SourceType::Monitor | SourceType::Window)
                 .set_multiple(false)
                 .set_persist_mode(PersistMode::Application)
@@ -503,6 +552,7 @@ mod tests {
             stride,
             format: VideoFormat::BGRx,
             bytes,
+            cursor: None,
         }
     }
 
@@ -510,8 +560,9 @@ mod tests {
     fn crop_reduces_to_content_bbox() {
         // Contenu 2×2 à partir de (1,1) dans une frame 4×4 (le reste noir).
         let frame = frame_with_block(4, 4, 0, (1, 1, 3, 3));
-        let (rgba, cw, ch) = frame.to_rgba_cropped().expect("recadrage");
+        let (rgba, cw, ch, x0, y0) = frame.to_rgba_cropped().expect("recadrage");
         assert_eq!((cw, ch), (2, 2), "doit se réduire au bloc de contenu");
+        assert_eq!((x0, y0), (1, 1), "origine du recadrage");
         assert_eq!(rgba.len(), 2 * 2 * 4);
         // BGRx(200,200,200) -> RGBA(200,200,200,255).
         assert_eq!(&rgba[0..4], &[200, 200, 200, 255]);
@@ -522,14 +573,27 @@ mod tests {
         // Même bloc, mais avec du padding de stride : le recadrage doit rester
         // correct malgré des lignes plus larges que w*4.
         let frame = frame_with_block(4, 4, 12, (2, 0, 4, 1));
-        let (_, cw, ch) = frame.to_rgba_cropped().expect("recadrage");
+        let (_, cw, ch, _, _) = frame.to_rgba_cropped().expect("recadrage");
         assert_eq!((cw, ch), (2, 1));
     }
 
     #[test]
     fn all_black_frame_is_kept_whole() {
         let frame = frame_with_block(3, 2, 0, (0, 0, 0, 0)); // aucun contenu
-        let (_, cw, ch) = frame.to_rgba_cropped().expect("frame entière");
+        let (_, cw, ch, x0, y0) = frame.to_rgba_cropped().expect("frame entière");
         assert_eq!((cw, ch), (3, 2), "frame noire → conservée entière");
+        assert_eq!((x0, y0), (0, 0));
+    }
+
+    #[test]
+    fn cursor_position_survives_a_crop() {
+        // Le curseur a cliqué en (3, 1) dans la frame d'origine ; le contenu
+        // (donc le recadrage) commence à (1, 1) : la position relative au
+        // résultat recadré doit être (2, 0).
+        let mut frame = frame_with_block(4, 4, 0, (1, 1, 3, 3));
+        frame.cursor = Some((3, 1));
+        let (_, _, _, x0, y0) = frame.to_rgba_cropped().expect("recadrage");
+        let (cx, cy) = frame.cursor().expect("position du curseur");
+        assert_eq!((cx - x0, cy - y0), (2, 0));
     }
 }

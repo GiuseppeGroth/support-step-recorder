@@ -68,13 +68,14 @@ impl ImportError {
         match self {
             ImportError::Io(e) => format!(
                 "{} {e}",
-                lang.pick("Erreur de lecture :", "Read error:", "Error de lectura:")
+                lang.pick("Erreur de lecture :", "Read error:", "Error de lectura:", "Lesefehler:")
             ),
             ImportError::NotAnArchive(e) => {
                 match lang {
                     Lang::Fr => format!("Ce fichier n'est pas une archive ZIP lisible ({e})."),
                     Lang::En => format!("This file is not a readable ZIP archive ({e})."),
                     Lang::Es => format!("Este archivo no es un ZIP legible ({e})."),
+                    Lang::De => format!("Diese Datei ist kein lesbares ZIP-Archiv ({e})."),
                 }
             }
             ImportError::UnsafePath(n) => {
@@ -82,6 +83,7 @@ impl ImportError {
                     Lang::Fr => format!("Archive refusée : chemin dangereux « {n} »."),
                     Lang::En => format!("Archive refused: unsafe path “{n}”."),
                     Lang::Es => format!("Archivo rechazado: ruta peligrosa «{n}»."),
+                    Lang::De => format!("Archiv abgelehnt: unsicherer Pfad „{n}“."),
                 }
             }
             ImportError::Symlink(n) => {
@@ -89,6 +91,7 @@ impl ImportError {
                     Lang::Fr => format!("Archive refusée : lien symbolique « {n} »."),
                     Lang::En => format!("Archive refused: symbolic link “{n}”."),
                     Lang::Es => format!("Archivo rechazado: enlace simbólico «{n}»."),
+                    Lang::De => format!("Archiv abgelehnt: symbolischer Link „{n}“."),
                 }
             }
             ImportError::DuplicateEntry(n) => {
@@ -96,6 +99,7 @@ impl ImportError {
                     Lang::Fr => format!("Archive refusée : entrées en double ({n})."),
                     Lang::En => format!("Archive refused: duplicate entries ({n})."),
                     Lang::Es => format!("Archivo rechazado: entradas duplicadas ({n})."),
+                    Lang::De => format!("Archiv abgelehnt: doppelte Einträge ({n})."),
                 }
             }
             ImportError::TooManyEntries(n) => {
@@ -103,6 +107,7 @@ impl ImportError {
                     Lang::Fr => format!("Archive refusée : trop de fichiers ({n})."),
                     Lang::En => format!("Archive refused: too many files ({n})."),
                     Lang::Es => format!("Archivo rechazado: demasiados archivos ({n})."),
+                    Lang::De => format!("Archiv abgelehnt: zu viele Dateien ({n})."),
                 }
             }
             ImportError::TooManySteps(n) => {
@@ -110,6 +115,7 @@ impl ImportError {
                     Lang::Fr => format!("Trop d'étapes dans cet enregistrement ({n})."),
                     Lang::En => format!("Too many steps in this recording ({n})."),
                     Lang::Es => format!("Demasiados pasos en esta grabación ({n})."),
+                    Lang::De => format!("Zu viele Schritte in dieser Aufnahme ({n})."),
                 }
             }
             ImportError::TooLarge(n) => {
@@ -117,13 +123,14 @@ impl ImportError {
                     Lang::Fr => format!("Contenu trop volumineux : {n}."),
                     Lang::En => format!("Content too large: {n}."),
                     Lang::Es => format!("Contenido demasiado grande: {n}."),
+                    Lang::De => format!("Inhalt zu groß: {n}."),
                 }
             }
             ImportError::MissingManifest => lang
                 .pick(
                     "Ce n'est pas un enregistrement Support Step Recorder (steps.json absent).",
                     "This is not a Support Step Recorder recording (no steps.json).",
-                    "Esto no es una grabación de Support Step Recorder (falta steps.json).",
+                    "Esto no es una grabación de Support Step Recorder (falta steps.json).", "Dies ist keine Support-Step-Recorder-Aufnahme (steps.json fehlt).",
                 )
                 .into(),
             ImportError::MissingMember(n) => {
@@ -131,6 +138,7 @@ impl ImportError {
                     Lang::Fr => format!("Fichier manquant dans l'archive : {n}."),
                     Lang::En => format!("File missing from the archive: {n}."),
                     Lang::Es => format!("Falta un archivo en el comprimido: {n}."),
+                    Lang::De => format!("Datei im Archiv fehlt: {n}."),
                 }
             }
             ImportError::BadManifest(e) => {
@@ -138,6 +146,7 @@ impl ImportError {
                     Lang::Fr => format!("Fichier de description illisible : {e}."),
                     Lang::En => format!("Unreadable description file: {e}."),
                     Lang::Es => format!("Archivo de descripción ilegible: {e}."),
+                    Lang::De => format!("Beschreibungsdatei nicht lesbar: {e}."),
                 }
             }
             ImportError::UnsupportedVersion(v) => {
@@ -145,6 +154,7 @@ impl ImportError {
                     Lang::Fr => format!("Ce projet a été créé par une version plus récente (format {v}). Mettez Support Step Recorder à jour pour l'ouvrir ; il n'a pas été modifié."),
                     Lang::En => format!("This project was made by a newer version (format {v}). Update Support Step Recorder to open it; it was not modified."),
                     Lang::Es => format!("Este proyecto fue creado con una versión más reciente (formato {v}). Actualice Support Step Recorder para abrirlo; no se ha modificado."),
+                    Lang::De => format!("Dieses Projekt wurde mit einer neueren Version erstellt (Format {v}). Aktualisieren Sie Support Step Recorder, um es zu öffnen; es wurde nicht verändert."),
                 }
             }
             ImportError::BadImage(e) => {
@@ -152,6 +162,7 @@ impl ImportError {
                     Lang::Fr => format!("Image refusée : {e}."),
                     Lang::En => format!("Image refused: {e}."),
                     Lang::Es => format!("Imagen rechazada: {e}."),
+                    Lang::De => format!("Bild abgelehnt: {e}."),
                 }
             }
         }
@@ -248,6 +259,12 @@ pub fn import_recording(
             }
         };
         step.screenshot = screenshot;
+        // `edit.source` points at an asset of the ORIGINAL guide's store; it
+        // is never staged here (only the already-baked `screenshot` is), so
+        // it would dangle in the destination guide. The step keeps its
+        // baked screenshot; only "redo the crop/arrows from scratch" is
+        // lost on import.
+        step.edit = None;
         out.push(ImportedStep {
             step,
             image_warning: warning,
