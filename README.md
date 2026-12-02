@@ -9,21 +9,62 @@
 
 This is **Giuseppe Groth's personal fork** of
 [Le-Syl21/support-step-recorder](https://github.com/Le-Syl21/support-step-recorder),
-with extra features (German UI language, more image-annotation tools,
-pause/resume while recording, Wayland click detection — see
-[`CHANGELOG.md`](CHANGELOG.md)). **Use at your own risk**: as stated in the
-[`LICENSE`](LICENSE) (MIT), it is provided "as is", without warranty of any
-kind. If you redistribute this fork or a modified version of it, please keep
-the copyright notice and credit whoever made the changes you are carrying
-forward — both the original project's and this fork's.
+with these extra features on top of upstream (full history in
+[`CHANGELOG.md`](CHANGELOG.md)):
+
+- **German** as a fourth UI/report language, alongside French, English and
+  Spanish.
+- **Non-destructive image editing** per step: crop, arrow, rectangle,
+  freehand pen, pixelate/blur and a text label — the original screenshot is
+  always kept, so an edit can be redone from scratch at any time.
+- **Pause/resume** while recording, and the ability to continue a
+  finished/reviewed recording instead of only starting a new one.
+- **Wayland click detection when sharing the whole workspace**: the cursor
+  position is read from the PipeWire portal's metadata and the same red ring
+  as under X11 is drawn into the image, even when the shared source is every
+  screen — making it much easier to crop down to the right window afterwards.
+  Also fixes screenshots silently going stale after the screen is locked.
+- **Automatic password-field redaction** (Linux, via the accessibility bus
+  AT-SPI): a focused password field is pixelated in the screenshot
+  automatically, on top of (not instead of) the existing manual redaction of
+  typed text. Reliable for GTK/Qt apps; not guaranteed for Electron/web apps,
+  especially under Wayland.
+- **A second, delayed "after" screenshot** per click step, showing the
+  resulting state (e.g. a filled-in form). Both images are kept, can be
+  switched between or removed independently in the editor, and are carried
+  through export, saved projects and recording import.
+
+**Use at your own risk**: as stated in the [`LICENSE`](LICENSE) (MIT), it is
+provided "as is", without warranty of any kind. If you redistribute this fork
+or a modified version of it, please keep the copyright notice and credit
+whoever made the changes you are carrying forward — both the original
+project's and this fork's.
 
 Dies ist **Giuseppe Groths privater Fork** von
 [Le-Syl21/support-step-recorder](https://github.com/Le-Syl21/support-step-recorder),
-mit zusätzlichen Funktionen (siehe [`CHANGELOG.md`](CHANGELOG.md)). **Nutzung
-auf eigene Gefahr**: wie in der [`LICENSE`](LICENSE) (MIT) festgehalten, wird
-die Software ohne jede Gewährleistung bereitgestellt. Wer diesen Fork oder
-eine veränderte Version davon weitergibt, sollte den Urheberrechtshinweis
-erhalten und bei Änderungen die jeweiligen Autoren nennen.
+mit diesen zusätzlichen Funktionen gegenüber dem Original (vollständige
+Historie in [`CHANGELOG.md`](CHANGELOG.md)):
+
+- **Deutsch** als vierte Sprache der Oberfläche und des Berichts, neben
+  Französisch, Englisch und Spanisch.
+- **Nicht-destruktive Bildbearbeitung** pro Schritt: Zuschneiden, Pfeil,
+  Rechteck, Freihand-Stift, Verpixeln/Unschärfe und Text-Beschriftung — der
+  ursprüngliche Screenshot bleibt stets erhalten.
+- **Pausieren/Fortsetzen** der Aufnahme sowie die Möglichkeit, eine bereits
+  beendete Aufnahme weiter aufzunehmen statt nur neu zu beginnen.
+- **Klick-Erkennung unter Wayland bei geteiltem Gesamt-Arbeitsbereich** über
+  PipeWire-Cursor-Metadaten, inklusive Fix für veraltete Screenshots nach
+  Bildschirmsperre.
+- **Automatische Passwortfeld-Verpixelung** (Linux, AT-SPI) zusätzlich zur
+  manuellen Textschwärzung.
+- **Zweiter „Nachher"-Screenshot** pro Klick-Schritt, der den resultierenden
+  Zustand zeigt (z. B. ausgefülltes Formular); beide Bilder bleiben erhalten.
+
+**Nutzung auf eigene Gefahr**: wie in der [`LICENSE`](LICENSE) (MIT)
+festgehalten, wird die Software ohne jede Gewährleistung bereitgestellt. Wer
+diesen Fork oder eine veränderte Version davon weitergibt, sollte den
+Urheberrechtshinweis erhalten und bei Änderungen die jeweiligen Autoren
+nennen.
 
 ## Community & support
 
