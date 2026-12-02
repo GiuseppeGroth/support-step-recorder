@@ -286,6 +286,27 @@ impl EditorDocument {
         let mut doc = Self::new(workspace, data.metadata.title.clone(), lang)?;
         doc.metadata = data.metadata;
         let mut steps = data.steps;
+        // A snapshot written *during* a recording (cf. `Session::write_recovery`)
+        // has no asset store yet: its steps still name raw files in
+        // `capture_dir`. Stage them into `doc.assets` now, exactly as
+        // `from_session` does at the end of a normal recording, so the
+        // checks below find them instead of dropping every image.
+        if let Some(capture_dir) = &data.capture_dir {
+            for s in &mut steps {
+                let stage = |doc: &mut Self, name: String| {
+                    let file = capture_dir.join(&name);
+                    fs::read(&file).ok().and_then(|bytes| {
+                        let kind = assets::ImageKind::sniff(&bytes)?;
+                        doc.assets.put(&bytes, kind).ok().map(|(r, _)| r)
+                    })
+                };
+                s.screenshot = s.screenshot.take().and_then(|name| stage(&mut doc, name));
+                s.after_screenshot = s
+                    .after_screenshot
+                    .take()
+                    .and_then(|name| stage(&mut doc, name));
+            }
+        }
         for s in &mut steps {
             if s.id.is_none() {
                 s.id = Some(Uuid::new_v4());
@@ -888,6 +909,7 @@ impl EditorDocument {
             project_path: self.project_path.clone(),
             dirty: self.is_dirty(),
             written_at: now_rfc3339(),
+            capture_dir: None,
         };
         let json = serde_json::to_vec(&data).map_err(io::Error::other)?;
         let path = self.workspace.dir().join(RECOVERY_FILE);

@@ -85,6 +85,36 @@ fn stopped_session_promotes_the_after_screenshot_too() {
     doc.close();
 }
 
+/// A snapshot written *during* a recording (before Stop, before any asset
+/// store exists) still recovers its images: `recover` must stage them from
+/// `capture_dir` itself, not just reject them as unknown asset refs.
+#[test]
+fn recovers_a_snapshot_taken_mid_recording_and_promotes_its_images() {
+    let scratch = Scratch::new("mid-recording-recover");
+    let base = scratch.path("workspaces");
+    let ws = ssr_core::workspace::Workspace::create_in(&base).unwrap();
+    let capture = ws.subdir("capture").unwrap();
+    let mut session = Session::new(&capture, Lang::En).unwrap();
+    let name = session.next_screenshot_name();
+    std::fs::write(capture.join(&name), webp(8, 8, [30, 0, 0])).unwrap();
+    session.record_click(Button::Left, Some((0, 0)), None, Some(name), None);
+    // Not `session.stop()`: this mimics the app hanging mid-recording, with
+    // only the periodic recovery snapshot (cf. `App`'s update loop) written.
+    session.write_recovery(ws.dir(), "Recording in progress").unwrap();
+    let dir = ws.dir().to_path_buf();
+    drop(ws);
+
+    let found = ssr_core::workspace::scan_abandoned(&base);
+    assert_eq!(found.len(), 1, "a dirty mid-recording snapshot is recoverable");
+
+    let adopted = ssr_core::workspace::Workspace::adopt(&dir).unwrap();
+    let doc = EditorDocument::recover(adopted).unwrap();
+    let r = doc.steps()[0].screenshot.as_deref().expect("screenshot kept");
+    assert!(ssr_core::assets::is_asset_ref(r), "{r}");
+    assert!(doc.assets().contains(r));
+    doc.close();
+}
+
 /// Stop with zero steps: an empty, usable guide.
 #[test]
 fn empty_session_gives_an_empty_guide() {

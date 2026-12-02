@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use crate::capture::Screen;
 use crate::i18n::Lang;
@@ -43,7 +44,36 @@ fn password_rect(_w: &PasswordWatcher) -> Option<(i32, i32, i32, i32)> {
 /// Délai entre le clic et le second cliché (« après ») : assez pour qu'un
 /// champ rempli, une page qui charge ou un dialogue qui s'ouvre ait fini son
 /// animation, sans faire traîner la capture suivante.
-const AFTER_CAPTURE_DELAY: std::time::Duration = std::time::Duration::from_millis(600);
+const AFTER_CAPTURE_DELAY: Duration = Duration::from_millis(600);
+
+/// Nombre maximal de secondes clichés encore en vol (clic passé, capture
+/// différée pas encore écrite) avant qu'on arrête d'en programmer de
+/// nouveaux. Sous une rafale de clics (rebond de souris, double-clic massif,
+/// script…), des milliers de threads "ssr-after" peuvent sinon s'accumuler
+/// plus vite qu'ils ne se terminent, jusqu'à épuiser les ressources du bus
+/// d'accessibilité/D-Bus et geler l'application (cf. `shutdown`). Au-delà, le
+/// clic garde son cliché "avant" ; seul le second est simplement sauté.
+const MAX_PENDING_AFTER: usize = 16;
+
+/// Délai maximal accordé à un `join()` dans [`Recorder::shutdown`]. Un thread
+/// qui ne répond pas dans ce délai est abandonné (pas de `join()` bloquant)
+/// plutôt que de geler l'IHM qui attend l'arrêt de l'enregistrement : mieux
+/// vaut relâcher la main et laisser l'utilisateur enregistrer autre chose que
+/// de rester bloqué indéfiniment sur un thread en mauvais état.
+const SHUTDOWN_JOIN_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Joint `handle` en laissant au plus `timeout` ; abandonne (détache) sinon.
+fn join_with_timeout(handle: JoinHandle<()>, timeout: Duration, what: &str) {
+    let deadline = Instant::now() + timeout;
+    while !handle.is_finished() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    if handle.is_finished() {
+        let _ = handle.join();
+    } else {
+        eprintln!("ssr: {what} ne répond pas, abandon sans bloquer");
+    }
+}
 
 /// Poignée d'enregistrement : tant qu'elle vit, les événements sont capturés.
 pub struct Recorder {
@@ -163,7 +193,7 @@ impl Recorder {
         // Détruire la poignée ferme le canal -> le consumer sort de sa boucle.
         self.input = None;
         if let Some(c) = self.consumer.take() {
-            let _ = c.join();
+            join_with_timeout(c, SHUTDOWN_JOIN_TIMEOUT, "le thread consommateur");
         }
         // Le consumer est arrêté, mais ses derniers clics peuvent avoir laissé
         // un second cliché différé encore en vol (cf. `schedule_after_capture`) :
@@ -173,7 +203,7 @@ impl Recorder {
             Err(_) => Vec::new(),
         };
         for handle in drained {
-            let _ = handle.join();
+            join_with_timeout(handle, SHUTDOWN_JOIN_TIMEOUT, "un second cliché différé");
         }
         // Plus aucun job ne sera émis : on détruit le writer, ce qui draine
         // les captures restantes puis joint son thread.
@@ -307,6 +337,18 @@ fn schedule_after_capture(
     path: PathBuf,
     pending_after: &Arc<Mutex<Vec<JoinHandle<()>>>>,
 ) {
+    // Sous une rafale de clics, ne pas laisser le nombre de threads "ssr-after"
+    // en vol grossir sans borne (cf. `MAX_PENDING_AFTER`) : au-delà, ce clic
+    // garde son cliché "avant", mais pas de second. Vérifié avant de créer le
+    // thread : une fois celui-ci lancé, il ne serait plus possible de
+    // renoncer sans bloquer sur sa capture en cours.
+    let Ok(mut guard) = pending_after.lock() else {
+        return;
+    };
+    guard.retain(|h| !h.is_finished());
+    if guard.len() >= MAX_PENDING_AFTER {
+        return;
+    }
     let handle = std::thread::Builder::new()
         .name("ssr-after".into())
         .spawn(move || {
@@ -321,11 +363,7 @@ fn schedule_after_capture(
                 });
             }
         });
-    let Ok(handle) = handle else { return };
-    if let Ok(mut guard) = pending_after.lock() {
-        // Purge les threads déjà finis pour ne pas laisser grossir la liste
-        // sans borne pendant un long enregistrement.
-        guard.retain(|h| !h.is_finished());
+    if let Ok(handle) = handle {
         guard.push(handle);
     }
 }

@@ -68,13 +68,34 @@ impl PasswordFieldWatcher {
     }
 }
 
+/// Délai maximal accordé au thread `ssr-a11y` pour s'arrêter après le signal
+/// d'arrêt. Au-delà, on le laisse partir (détachement implicite, pas de
+/// `join()`) plutôt que de bloquer indéfiniment celui qui nous détruit —
+/// observé en pratique : sous une rafale de clics, le bus d'accessibilité
+/// peut rester occupé assez longtemps pour que ce thread ne réponde pas tout
+/// de suite, et comme ce `drop` peut s'exécuter depuis n'importe quel thread
+/// tenant le dernier `Arc<PasswordFieldWatcher>` (y compris, via
+/// `Recorder::shutdown`, le thread principal de l'IHM), un `join()` sans
+/// limite y a déjà gelé toute l'application.
+const STOP_JOIN_TIMEOUT: Duration = Duration::from_millis(500);
+
 impl Drop for PasswordFieldWatcher {
     fn drop(&mut self) {
         if let Some(tx) = self.stop.take() {
             let _ = tx.try_send(());
         }
         if let Some(t) = self.thread.take() {
-            let _ = t.join();
+            let deadline = Instant::now() + STOP_JOIN_TIMEOUT;
+            while !t.is_finished() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            if t.is_finished() {
+                let _ = t.join();
+            } else {
+                eprintln!(
+                    "ssr: le thread d'accessibilité ne répond pas, abandon sans bloquer"
+                );
+            }
         }
     }
 }

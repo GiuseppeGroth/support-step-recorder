@@ -143,6 +143,13 @@ pub struct RecoveryData {
     pub dirty: bool,
     /// When the copy was written (RFC 3339).
     pub written_at: String,
+    /// Set only for a snapshot written *during* a recording, before any
+    /// asset store exists: where the raw screenshots named in `steps` can
+    /// still be found, so [`crate::editor::EditorDocument::recover`] can
+    /// stage them into a fresh store. `None` for the ordinary post-recording
+    /// recovery copy, whose `steps` already reference promoted assets.
+    #[serde(default)]
+    pub capture_dir: Option<PathBuf>,
 }
 
 /// A workspace left behind by an instance that did not close cleanly.
@@ -241,6 +248,7 @@ mod tests {
             project_path: None,
             dirty: true,
             written_at: written_at.to_string(),
+            capture_dir: None,
         };
         fs::write(
             ws.dir().join(RECOVERY_FILE),

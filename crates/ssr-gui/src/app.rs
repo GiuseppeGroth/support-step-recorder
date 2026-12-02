@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::egui;
 use ssr_core::editor::{EditError, EditKind};
@@ -258,6 +258,9 @@ pub struct App {
     recorder: Option<Recorder>,
     /// Workspace of the recording in progress (its capture folder).
     rec_workspace: Option<Workspace>,
+    /// Throttle for the crash-recovery snapshot written while recording
+    /// (separate from `doc`'s autosave: there is no `EditorDocument` yet).
+    rec_last_autosave: Option<Instant>,
     /// The guide being edited.
     pub doc: Option<EditorDocument>,
     /// Bumped whenever `doc` is replaced, to rebuild the snapshot.
@@ -322,6 +325,7 @@ impl App {
         let mut app = Self {
             recorder: None,
             rec_workspace: None,
+            rec_last_autosave: None,
             doc: None,
             doc_generation: 0,
             snapshot_key: None,
@@ -517,6 +521,7 @@ impl App {
                 self.status = Status::Recording(rec.backend_name());
                 self.recorder = Some(rec);
                 self.rec_workspace = Some(ws);
+                self.rec_last_autosave = None;
                 if self.doc.is_none() {
                     self.reset_review();
                 }
@@ -1580,6 +1585,35 @@ impl eframe::App for App {
                 if doc.needs_autosave() {
                     ctx.request_repaint_after(AUTOSAVE_INTERVAL);
                 }
+            }
+        }
+
+        // Crash-recovery snapshot of the recording *in progress*, throttled
+        // the same way: there is no `EditorDocument` yet to autosave above,
+        // so without this a hang or crash before Stop had nothing to recover
+        // from (e.g. a stuck background thread freezing the app mid-recording).
+        if !self.is_busy() {
+            if let (Some(rec), Some(ws)) = (&self.recorder, &self.rec_workspace) {
+                let due = self
+                    .rec_last_autosave
+                    .map_or(true, |t| t.elapsed() >= AUTOSAVE_INTERVAL);
+                if due {
+                    if let Ok(session) = rec.session.lock() {
+                        let title = format!(
+                            "{} {}",
+                            self.t("Enregistrement du", "Recording of", "Grabación del", "Aufnahme vom"),
+                            session.started_at.format(match self.lang {
+                                Lang::Fr => "%d/%m/%Y %H:%M",
+                                Lang::En => "%Y-%m-%d %H:%M",
+                                Lang::Es => "%d/%m/%Y %H:%M",
+                                Lang::De => "%d.%m.%Y %H:%M",
+                            })
+                        );
+                        let _ = session.write_recovery(ws.dir(), title);
+                    }
+                    self.rec_last_autosave = Some(Instant::now());
+                }
+                ctx.request_repaint_after(AUTOSAVE_INTERVAL);
             }
         }
 

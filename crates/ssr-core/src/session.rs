@@ -143,6 +143,29 @@ impl Session {
         self.paused = false;
     }
 
+    /// Écrit un instantané de secours *pendant* l'enregistrement (avant tout
+    /// `EditorDocument`/magasin d'images), pour qu'un plantage ou un gel
+    /// avant l'arrêt (Stop) ne perde pas les étapes déjà capturées. Jusque-là,
+    /// l'autosauvegarde ne démarrait qu'à l'ouverture de l'éditeur — bien
+    /// après la fin de l'enregistrement, donc inutile en cas de blocage
+    /// pendant celui-ci. `workspace_dir` est le dossier du `Workspace` (le
+    /// parent de `self.dir`, qui est son sous-dossier `capture`) ; les
+    /// chemins d'image des étapes restent de simples noms de fichier dans
+    /// `self.dir`, à promouvoir plus tard par
+    /// [`crate::editor::EditorDocument::recover`].
+    pub fn write_recovery(&self, workspace_dir: &Path, title: impl Into<String>) -> io::Result<()> {
+        let data = crate::workspace::RecoveryData {
+            metadata: crate::project::ProjectMetadata::new(title, self.lang),
+            steps: self.steps.clone(),
+            project_path: None,
+            dirty: true,
+            written_at: Local::now().to_rfc3339(),
+            capture_dir: Some(self.dir.clone()),
+        };
+        let bytes = serde_json::to_vec(&data).map_err(io::Error::other)?;
+        std::fs::write(workspace_dir.join(crate::workspace::RECOVERY_FILE), bytes)
+    }
+
     fn push_step(
         &mut self,
         action: Action,
