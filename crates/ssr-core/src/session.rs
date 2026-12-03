@@ -27,6 +27,11 @@ pub struct Session {
     pub shift_down: bool,
     /// Langue dans laquelle les descriptions d'étapes sont construites.
     pub lang: crate::i18n::Lang,
+    /// Nombre de clics retenus par la région de capture (cf.
+    /// `crate::recorder::CaptureRegion`) depuis le début de l'enregistrement
+    /// — sert à numéroter le retour en direct ("1. Clic gauche"…). Reste à
+    /// 0 si aucune région n'est active.
+    pub region_hits: usize,
 
     start_ms: u128,
     pending_text: String,
@@ -46,6 +51,7 @@ impl Session {
             paused: false,
             shift_down: false,
             lang,
+            region_hits: 0,
             start_ms: now_ms(),
             pending_text: String::new(),
             screenshot_counter: 0,
@@ -114,6 +120,13 @@ impl Session {
             },
         };
         self.push_step(action, window, screenshot, after_screenshot);
+    }
+
+    /// Compte un clic retenu par la région de capture ; renvoie son rang
+    /// (1, 2, 3…) pour le retour en direct.
+    pub fn note_region_hit(&mut self) -> usize {
+        self.region_hits += 1;
+        self.region_hits
     }
 
     /// Réserve le prochain nom de fichier de capture.

@@ -113,6 +113,8 @@ pub fn idle(app: &mut App, root: &mut egui::Ui) {
                                 app.request(Intent::OpenRecording);
                             }
                         });
+                        ui.add_space(8.0);
+                        region_row(app, ui);
                         ui.add_space(10.0);
                         ui.label(
                             RichText::new(lang.pick(
@@ -237,6 +239,45 @@ fn feature(ui: &mut egui::Ui, icon: Icon, text: &str) {
     ui.add_space(2.0);
 }
 
+/// Shows the capture region (if any) with a change/clear action, and a
+/// button to pick one. Used on the idle screen and in the recording band.
+fn region_row(app: &mut App, ui: &mut egui::Ui) {
+    let lang = app.lang;
+    let p = pal(ui.ctx());
+    ui.horizontal_wrapped(|ui| {
+        if widgets::button(
+            ui,
+            Kind::Secondary,
+            Some(Icon::Crop),
+            if app.capture_region.get().is_some() {
+                lang.pick("Changer la région…", "Change region…", "Cambiar región…", "Bereich ändern…")
+            } else {
+                lang.pick("Restreindre à une région…", "Restrict to a region…", "Restringir a una región…", "Auf Bereich beschränken…")
+            },
+        )
+        .on_hover_text(lang.pick(
+            "Seuls les clics dans cette zone créeront une étape — par ex. un seul onglet du navigateur.",
+            "Only clicks inside this area will create a step — e.g. just one browser tab.",
+            "Solo los clics dentro de esta zona crearán un paso — p. ej. una sola pestaña del navegador.",
+            "Nur Klicks in diesem Bereich erzeugen einen Schritt — z. B. nur ein Browser-Tab.",
+        ))
+        .clicked()
+        {
+            app.open_region_picker();
+        }
+        if let Some((_, _, w, h)) = app.capture_region.get() {
+            ui.label(
+                RichText::new(format!("{w}×{h}"))
+                    .size(theme::SIZE_SMALL)
+                    .color(p.text_muted),
+            );
+            if widgets::icon_button(ui, Icon::Trash, lang.pick("Supprimer la région", "Remove region", "Quitar la región", "Bereich entfernen")).clicked() {
+                app.capture_region.clear();
+            }
+        }
+    });
+}
+
 /// A tinted line with an icon: an error or a notice.
 fn banner(ui: &mut egui::Ui, icon: Icon, color: egui::Color32, text: &str) {
     let p = pal(ui.ctx());
@@ -331,6 +372,7 @@ pub fn recording_banner(app: &mut App, root: &mut egui::Ui) {
                 },
                 |ui| {
                     ui.horizontal(|ui| {
+                        region_row(app, ui);
                         if widgets::button(
                             ui,
                             Kind::Secondary,

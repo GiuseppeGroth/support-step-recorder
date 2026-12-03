@@ -15,6 +15,7 @@
 pub mod archive;
 pub mod assets;
 pub mod capture;
+pub mod click_feed;
 #[cfg(target_os = "macos")]
 pub mod capture_macos;
 #[cfg(target_os = "windows")]

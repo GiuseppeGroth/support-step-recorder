@@ -205,6 +205,81 @@ impl Default for Screen {
     }
 }
 
+impl Screen {
+    /// Image de prévisualisation pour choisir une région de capture (cf.
+    /// `crate::recorder::CaptureRegion`) : montre exactement la source qui
+    /// alimente les clichés, sans qu'un clic n'ait eu lieu, avec l'origine
+    /// (coin haut-gauche de l'image) dans l'espace de coordonnées utilisé par
+    /// `Self::region_check_pos` — à additionner à un rectangle choisi sur
+    /// cette image avant de le donner à `CaptureRegion::set`. Sous `Portal`,
+    /// `None` tant qu'aucune frame n'est encore arrivée.
+    pub fn preview(&self) -> Option<(RgbaImage, i32, i32)> {
+        match self {
+            // La frame du portail EST déjà l'espace de coordonnées de
+            // `region_check_pos` : origine (0, 0).
+            Screen::Xcap => grab_monitor_snapshot(),
+            #[cfg(target_os = "linux")]
+            Screen::Portal(p) => {
+                let frame = p.latest_frame()?;
+                let rgba = frame.to_rgba()?;
+                let img = RgbaImage::from_raw(frame.width, frame.height, rgba)?;
+                Some((img, 0, 0))
+            }
+        }
+    }
+
+    /// Position à comparer à une région de capture, dans le même espace de
+    /// coordonnées que celui utilisé pour choisir cette région (cf.
+    /// `Self::preview`) :
+    /// - `Xcap` : position écran absolue fournie par le backend d'entrées
+    ///   (X11/Windows/macOS la connaissent).
+    /// - `Portal` : position du curseur relative à la frame brute la plus
+    ///   récente (le backend d'entrées, evdev, ne connaît pas de position
+    ///   écran absolue sous Wayland) — c'est pourquoi la prévisualisation
+    ///   utilise cette même frame comme repère plutôt que l'écran entier.
+    pub fn region_check_pos(&self, backend_pos: Option<(i32, i32)>) -> Option<(i32, i32)> {
+        match self {
+            Screen::Xcap => backend_pos,
+            #[cfg(target_os = "linux")]
+            Screen::Portal(p) => p.latest_frame().and_then(|f| f.cursor()),
+        }
+    }
+}
+
+/// Un cliché brut de l'écran (le moniteur principal, ou le premier
+/// accessible), indépendant d'une session de capture — pour prévisualiser
+/// une région avant même de démarrer l'enregistrement (`Screen::Portal`
+/// n'existe pas encore à ce moment-là sous Wayland, d'où ce repli direct sur
+/// `xcap`). Renvoie aussi l'origine écran du moniteur : son image ne
+/// commence pas forcément à (0, 0) du bureau sur une configuration
+/// multi-écrans.
+pub fn grab_monitor_snapshot() -> Option<(RgbaImage, i32, i32)> {
+    let monitors = Monitor::all().ok()?;
+    let monitor = monitors
+        .iter()
+        .find(|m| m.is_primary().unwrap_or(false))
+        .or_else(|| monitors.first())?;
+    let image = monitor.capture_image().ok()?;
+    Some((image, monitor.x().unwrap_or(0), monitor.y().unwrap_or(0)))
+}
+
+/// Fenêtres actuellement ouvertes (hors les nôtres, hors minimisées), pour le
+/// choix d'une région de capture par sélection d'une fenêtre entière. Sous
+/// Wayland, `xcap` ne peut généralement pas les énumérer (restriction du
+/// compositeur) : la liste est alors vide, sans erreur — l'utilisateur garde
+/// l'autre méthode (rectangle sur la prévisualisation).
+pub fn list_windows() -> Vec<WindowInfo> {
+    let Ok(windows) = Window::all() else {
+        return Vec::new();
+    };
+    windows
+        .into_iter()
+        .filter(|w| !w.is_minimized().unwrap_or(false) && !is_own_window(w))
+        .map(|w| window_info(&w))
+        .filter(|w| !w.title.is_empty())
+        .collect()
+}
+
 // ---------------------------------------------------------------------------
 // Capture robuste : une capture ne doit JAMAIS bloquer le thread consommateur
 // ni faire perdre une étape.

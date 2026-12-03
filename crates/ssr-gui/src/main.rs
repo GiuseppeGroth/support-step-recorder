@@ -15,6 +15,7 @@ mod editor_sources;
 mod icons;
 mod image_edit;
 mod prefs;
+mod region_picker;
 mod review;
 mod screens;
 mod steps;

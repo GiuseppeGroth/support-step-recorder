@@ -14,6 +14,8 @@ use ssr_core::editor::{EditError, EditKind};
 use ssr_core::import::{self, ImportLimits, ImportedRecording};
 use ssr_core::project::PROJECT_EXT;
 use ssr_core::workspace::{self, Recoverable, Workspace};
+use ssr_core::click_feed::{ClickFeed, ClickHit};
+use ssr_core::recorder::CaptureRegion;
 use ssr_core::{export, EditorDocument, Lang, Progress, Recorder};
 use uuid::Uuid;
 
@@ -22,10 +24,12 @@ use crate::prefs::Prefs;
 use crate::steps::{self, Snapshot};
 use crate::textures::Textures;
 use crate::viewer::Viewer;
-use crate::{chrome, dialogs, editor_sources, review, screens, theme};
+use crate::{chrome, dialogs, editor_sources, region_picker, review, screens, theme};
 
 /// How often the crash-recovery copy may be rewritten.
 const AUTOSAVE_INTERVAL: Duration = Duration::from_secs(3);
+/// How long a region click's live feedback stays in the status bar.
+const ACTIVE_HIT_DISPLAY: Duration = Duration::from_millis(1500);
 
 /// Where the user is in the workflow.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -261,6 +265,15 @@ pub struct App {
     /// Throttle for the crash-recovery snapshot written while recording
     /// (separate from `doc`'s autosave: there is no `EditorDocument` yet).
     rec_last_autosave: Option<Instant>,
+    /// Region clicks are restricted to, if the user picked one (cf.
+    /// `region_picker`). Shared with the `Recorder` so it can be set or
+    /// changed without restarting the recording.
+    pub capture_region: CaptureRegion,
+    click_feed: ClickFeed,
+    /// Most recent region click, shown briefly in the status bar.
+    pub active_hit: Option<(ClickHit, Instant)>,
+    /// The region-picker dialog, while open.
+    pub region_picker: Option<crate::region_picker::RegionPicker>,
     /// The guide being edited.
     pub doc: Option<EditorDocument>,
     /// Bumped whenever `doc` is replaced, to rebuild the snapshot.
@@ -326,6 +339,10 @@ impl App {
             recorder: None,
             rec_workspace: None,
             rec_last_autosave: None,
+            capture_region: CaptureRegion::new(),
+            click_feed: ClickFeed::new(),
+            active_hit: None,
+            region_picker: None,
             doc: None,
             doc_generation: 0,
             snapshot_key: None,
@@ -516,7 +533,13 @@ impl App {
                 return;
             }
         };
-        match Recorder::start(dir, self.progress.clone(), self.lang) {
+        match Recorder::start(
+            dir,
+            self.progress.clone(),
+            self.lang,
+            self.capture_region.clone(),
+            self.click_feed.clone(),
+        ) {
             Ok(rec) => {
                 self.status = Status::Recording(rec.backend_name());
                 self.recorder = Some(rec);
@@ -567,6 +590,19 @@ impl App {
         if let Some(r) = &self.recorder {
             r.resume();
         }
+    }
+
+    /// Opens the region picker: a live preview from the active recording if
+    /// there is one, else a standalone monitor grab (idle, X11/Windows/macOS
+    /// only — there is no Wayland source before a recording starts).
+    pub fn open_region_picker(&mut self) {
+        let preview = self
+            .recorder
+            .as_ref()
+            .and_then(|r| r.preview())
+            .or_else(ssr_core::capture::grab_monitor_snapshot);
+        let windows = ssr_core::capture::list_windows();
+        self.region_picker = Some(crate::region_picker::RegionPicker::new(preview, windows));
     }
 
     /// Stop: into the editor. A fresh recording becomes a new guide;
@@ -1596,7 +1632,7 @@ impl eframe::App for App {
             if let (Some(rec), Some(ws)) = (&self.recorder, &self.rec_workspace) {
                 let due = self
                     .rec_last_autosave
-                    .map_or(true, |t| t.elapsed() >= AUTOSAVE_INTERVAL);
+                    .is_none_or(|t| t.elapsed() >= AUTOSAVE_INTERVAL);
                 if due {
                     if let Ok(session) = rec.session.lock() {
                         let title = format!(
@@ -1615,6 +1651,18 @@ impl eframe::App for App {
                 }
                 ctx.request_repaint_after(AUTOSAVE_INTERVAL);
             }
+        }
+
+        // Live feedback for a click counted by the capture region, shown
+        // briefly in the status bar (cf. `chrome::status_bar`).
+        if let Some(hit) = self.click_feed.take() {
+            self.active_hit = Some((hit, Instant::now()));
+        }
+        if self.active_hit.as_ref().is_some_and(|(_, at)| at.elapsed() > ACTIVE_HIT_DISPLAY) {
+            self.active_hit = None;
+        }
+        if self.active_hit.is_some() {
+            ctx.request_repaint_after(Duration::from_millis(150));
         }
 
         self.refresh_snapshot();
@@ -1647,6 +1695,7 @@ impl eframe::App for App {
         editor_sources::import_dialog(self, &ctx);
         dialogs::notice(self, &ctx);
         dialogs::job_progress(self, &ctx, activity.as_deref());
+        region_picker::show(self, &ctx);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

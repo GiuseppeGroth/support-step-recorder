@@ -49,6 +49,28 @@ impl Button {
             (De, Button::Other(n)) => format!("Taste {n}"),
         }
     }
+
+    /// Mot composé pour un retour en direct bref ("Linksklick", "Left
+    /// click"…), au lieu de l'adjectif de [`Self::label`] ("clic gauche" se
+    /// lirait mal numéroté : "1. gauche").
+    pub fn click_word(self, lang: crate::i18n::Lang) -> String {
+        use crate::i18n::Lang::{De, En, Es, Fr};
+        let label = self.label(lang);
+        match lang {
+            Fr => format!("Clic {label}"),
+            En => format!("{} click", capitalize(&label)),
+            Es => format!("Clic {label}"),
+            De => format!("{}klick", capitalize(&label)),
+        }
+    }
+}
+
+fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+        None => String::new(),
+    }
 }
 
 /// Événement d'entrée normalisé, indépendant du backend.

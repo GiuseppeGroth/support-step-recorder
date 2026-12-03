@@ -197,8 +197,19 @@ pub fn status_bar(app: &App, root: &mut egui::Ui, activity: Option<&str>) {
             egui::Sides::new().shrink_left().truncate().show(
                 ui,
                 |ui| {
-                    // A long action in progress wins over the idle status.
-                    if let Some(action) = activity {
+                    // A click just counted by the capture region wins over
+                    // everything else: it is the most time-sensitive feedback.
+                    if let Some((hit, _)) = &app.active_hit {
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(format!("{}. {}", hit.n, hit.button.click_word(lang)))
+                                    .size(theme::SIZE_SMALL)
+                                    .strong()
+                                    .color(p.record),
+                            )
+                            .truncate(),
+                        );
+                    } else if let Some(action) = activity {
                         ui.add(egui::Spinner::new().size(14.0));
                         ui.add(
                             egui::Label::new(RichText::new(action).color(p.text_muted)).truncate(),
