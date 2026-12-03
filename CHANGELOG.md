@@ -4,6 +4,29 @@
 [Le-Syl21/support-step-recorder](https://github.com/Le-Syl21/support-step-recorder).
 Für die Historie des Originalprojekts siehe dessen eigenes Repository.
 
+## 2026-12-03
+
+- **Absturzsicherung gegen einen hängenden AT-SPI-Thread**: unter einer
+  Klick-Flut konnte der Zugriffsbarkeits-Bus-Thread hängen bleiben, und das
+  bisherige blockierende `join()` beim Aufräumen fror dann die ganze
+  Anwendung ein (auch wenn das gerade der Hauptthread der Oberfläche war, z. B.
+  beim Beenden der Aufnahme). Jeder solche Join hat jetzt ein Zeitlimit und
+  lässt den Thread notfalls laufen, statt die App zu blockieren; außerdem
+  begrenzt die Aufnahme die Anzahl gleichzeitiger „Nachher"-Screenshot-Threads,
+  damit eine Klick-Flut nicht erst dazu führen kann.
+- **Absturzsicherung schon während der laufenden Aufnahme**: bisher griff die
+  automatische Zwischenspeicherung erst, nachdem eine Aufnahme beendet und der
+  Editor geöffnet wurde. Jetzt wird auch während der Aufnahme selbst
+  regelmäßig ein Wiederherstellungs-Stand geschrieben, der beim nächsten Start
+  angeboten wird, falls die App vorher abgestürzt oder eingefroren ist.
+- **Klicks auf einen Bereich beschränken**: ein Rechteck lässt sich auf einer
+  Vorschau der Aufnahmequelle aufziehen, oder ein ganzes Fenster aus einer
+  Liste wählen — Klicks außerhalb dieses Bereichs erzeugen dann keinen Schritt
+  mehr (z. B. nur ein bestimmter Browser-Tab). Jeder gezählte Klick wird kurz
+  in der Statusleiste angezeigt ("1. Linksklick" usw.). Der Bereich lässt sich
+  jederzeit setzen, ändern oder entfernen, auch während die Aufnahme bereits
+  läuft.
+
 ## 2026-12-02
 
 - **Deutsch als vierte Sprache** der Oberfläche und des exportierten
